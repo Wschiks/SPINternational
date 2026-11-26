@@ -182,9 +182,24 @@
                                 </div>
                                 <h2 id="question-title" class="mb-4 text-base font-black leading-relaxed text-white" x-text="question?.text"></h2>
 
-                            <div x-show="question?.image_path" class="mb-3 h-32 bg-gray-800 border border-gray-600 rounded flex items-center justify-center text-[9px] text-gray-400">
-                                {{ __('[afbeelding]') }}
-                            </div>
+                            <template x-if="question?.image_path && question.type !== 'hotspot'">
+                                <div class="mb-3">
+                                    <div x-show="question.type !== 'blitz' || blitzSecondsLeft > 0"
+                                         class="flex justify-center overflow-hidden rounded-lg bg-black/40"
+                                         :class="question.type === 'zoom' ? (zoomOrigin ? 'cursor-zoom-out' : 'cursor-zoom-in') : ''"
+                                         @click="question.type === 'zoom' && toggleZoom($event)">
+                                        <img :src="question.image_path" alt="" class="block max-h-[55cqw] w-auto max-w-full transition-transform duration-300" :style="zoomStyle()">
+                                    </div>
+                                    <p x-show="question.type === 'zoom'" class="mt-2 text-center text-[11px] text-slate-400">{{ __('Tik op de foto om in te zoomen.') }}</p>
+                                    <div x-show="question.type === 'blitz' && blitzSecondsLeft > 0" class="mt-2 flex items-center gap-2 text-[11px] font-bold text-yellow-300">
+                                        <div class="h-1.5 flex-1 overflow-hidden rounded bg-white/10">
+                                            <div class="h-full bg-yellow-400 transition-[width] duration-1000 ease-linear" :style="`width:${blitzSecondsLeft / 5 * 100}%`"></div>
+                                        </div>
+                                        <span x-text="blitzSecondsLeft + 's'"></span>
+                                    </div>
+                                    <p x-show="question.type === 'blitz' && blitzSecondsLeft === 0" class="rounded-lg bg-white/5 p-3 text-center text-[11px] font-bold text-yellow-300">{{ __('De foto is weg. Kies je antwoord!') }}</p>
+                                </div>
+                            </template>
 
                             <template x-if="feedback">
                                 <div class="game-answer-feedback mb-3 p-2 rounded" :class="feedback.correct ? 'bg-green-900/50 text-green-300' : 'bg-red-900/50 text-red-300'">
@@ -247,14 +262,15 @@
 
                                 <template x-if="['matching','sleep'].includes(question?.type)">
                                     <div>
-                                        <p class="mb-3 text-[11px] leading-relaxed text-slate-300">{{ __('Kies eerst een antwoord links en daarna de bijpassende optie rechts. Alle opties blijven zichtbaar.') }}</p>
+                                        <p class="mb-3 text-[11px] leading-relaxed text-slate-300">{{ __('Sleep een antwoord van links naar de juiste optie rechts, of tik eerst links en dan rechts.') }}</p>
                                         <div class="grid grid-cols-2 gap-3">
                                             <section class="rounded-xl border border-white/10 bg-black/20 p-3" aria-label="{{ __('Antwoorden om te koppelen') }}">
                                                 <p class="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-fuchsia-200">{{ __('1 · Kies links') }}</p>
                                                 <div class="grid gap-2">
                                                 <template x-for="opt in question.options.left" :key="'l'+opt.key">
-                                                    <button type="button" class="min-h-11 rounded-lg border px-3 py-2 text-left text-[11px] leading-snug transition focus:outline-none focus:ring-2 focus:ring-fuchsia-300"
+                                                    <button type="button" class="min-h-11 cursor-grab touch-none rounded-lg border px-3 py-2 text-left text-[11px] leading-snug transition focus:outline-none focus:ring-2 focus:ring-fuchsia-300"
                                                             :class="pairClass('from', opt.key)"
+                                                            @pointerdown="startPairDrag($event, opt.key)"
                                                             @click="pickPair('from', opt.key)">
                                                         <span class="block font-bold" x-text="opt.text"></span><span class="text-yellow-300" x-text="devMark(opt.key, 'from')"></span>
                                                         <span x-show="pairedWithLabel('from', opt.key)" class="mt-1 block text-[10px] text-cyan-200" x-text="pairedWithLabel('from', opt.key)"></span>
@@ -268,6 +284,7 @@
                                                 <template x-for="opt in question.options.right" :key="'r'+opt.key">
                                                     <button type="button" class="min-h-11 rounded-lg border px-3 py-2 text-left text-[11px] leading-snug transition focus:outline-none focus:ring-2 focus:ring-cyan-300"
                                                             :class="pairClass('to', opt.key)"
+                                                            :data-pair-target="opt.key"
                                                             @click="pickPair('to', opt.key)">
                                                         <span class="block font-bold" x-text="opt.text"></span><span class="text-yellow-300" x-text="devMark(opt.key, 'to')"></span>
                                                         <span x-show="pairedWithLabel('to', opt.key)" class="mt-1 block text-[10px] text-cyan-200" x-text="pairedWithLabel('to', opt.key)"></span>
@@ -299,10 +316,14 @@
                                 </template>
 
                                 <template x-if="question?.type === 'hotspot'">
-                                    <div class="relative h-40 bg-gray-800 border border-gray-600 rounded cursor-crosshair"
-                                         @click="clickHotspot($event)">
-                                        <div class="absolute inset-0 flex items-center justify-center text-[9px] text-gray-500">{{ __('klik in de afbeelding') }}</div>
-                                        <div x-show="devHotspotPolygon()" class="absolute inset-0 bg-yellow-300/50 pointer-events-none" :style="'clip-path:' + devHotspotPolygon()"></div>
+                                    <div>
+                                        <p class="mb-2 text-[11px] text-slate-300">{{ __('Klik op de juiste plek in de foto.') }}</p>
+                                        <div class="flex justify-center">
+                                            <div class="relative cursor-crosshair overflow-hidden rounded-lg" @click="clickHotspot($event)">
+                                                <img :src="question.image_path" alt="" class="block max-h-[70cqw] w-auto max-w-full">
+                                                <div x-show="devHotspotPolygon()" class="absolute inset-0 bg-yellow-300/50 pointer-events-none" :style="'clip-path:' + devHotspotPolygon()"></div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </template>
                             </div>

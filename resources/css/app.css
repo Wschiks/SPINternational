@@ -163,6 +163,23 @@
     border-radius: 1.5cqw;
 }
 
+/* the answer being dragged in a matching/sleep question (see question.js) */
+.pair-drag-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 100;
+    padding: 0.5rem 0.75rem;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fdf4ff;
+    background: #4a044e;
+    border: 1px solid #f0abfc;
+    border-radius: 0.5rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
 /* ============ buttons from the design ============ */
 .game-btn {
     background: none;
