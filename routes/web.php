@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/game/{session}/hold', [GameController::class, 'hold'])->name('game.hold');
     Route::post('/game/{session}/unhold', [GameController::class, 'unhold'])->name('game.unhold');
     Route::post('/game/{session}/answer', [GameController::class, 'answer'])->name('game.answer');
+    Route::post('/game/{session}/question-ready', [GameController::class, 'questionReady'])->name('game.question-ready');
     Route::post('/game/{session}/skip', [GameController::class, 'skip'])->name('game.skip');
     Route::post('/game/{session}/reject', [GameController::class, 'reject'])->name('game.reject');
     Route::post('/game/{session}/led-krans/stop', [GameController::class, 'ledKransStop'])->name('game.led-krans.stop');

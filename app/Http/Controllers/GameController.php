@@ -101,6 +101,17 @@ class GameController extends Controller
         });
     }
 
+    public function questionReady(Request $request, GameSession $session): JsonResponse
+    {
+        $this->authorizeSession($session);
+        $data = $request->validate([
+            'question_id' => 'required|integer',
+            'kind' => 'required|in:regular,theme',
+        ]);
+
+        return $this->handle($session, fn (GameSession $session): array => $this->engine->questionReady($session, $data['question_id'], $data['kind']));
+    }
+
     public function skip(GameSession $session)
     {
         $this->authorizeSession($session);

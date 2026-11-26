@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\GameCatalog;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,7 @@ class GameSession extends Model
         return [
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'blitz_deadline_ms' => 'integer',
             'is_won' => 'boolean',
             'theme_duurzaamheid_active' => 'boolean',
             'theme_ict_active' => 'boolean',
@@ -52,11 +54,11 @@ class GameSession extends Model
 
     public function themeActiveColumn(int $themeId): string
     {
-        return \App\Support\GameCatalog::themeColumn($themeId, 'active');
+        return GameCatalog::themeColumn($themeId, 'active');
     }
 
     public function themeChecksColumn(int $themeId): string
     {
-        return \App\Support\GameCatalog::themeColumn($themeId, 'checks');
+        return GameCatalog::themeColumn($themeId, 'checks');
     }
 }

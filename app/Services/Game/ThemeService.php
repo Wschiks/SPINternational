@@ -15,6 +15,7 @@ class ThemeService
         private QuestionService $questions,
         private ScoreService $score,
         private BadgeboardService $badgeboard,
+        private BlitzTimer $blitzTimer,
     ) {}
 
     /**
@@ -38,13 +39,14 @@ class ThemeService
         $themeId = $candidates[array_rand($candidates)];
         $question = $this->questions->pickThemeQuestion($themeId, $session->level_selected, $session->used_theme_question_ids ?? []);
 
-        $session->update(['current_theme_id' => $themeId, 'current_theme_question_id' => $question->id]);
+        $session->update(['current_theme_id' => $themeId, 'current_theme_question_id' => $question->id, 'blitz_deadline_ms' => null]);
 
         return [
             'row' => $row,
             'theme_id' => $themeId,
             'slot' => $session->{$session->themeChecksColumn($themeId)} + 1, // next open checkbox (1..3)
             'question' => $question->toPublicArray(),
+            'timer' => $question->question_type === 'blitz' ? $this->blitzTimer->state($session) : null,
             'points' => $this->pointsForLevel($session->level_selected),
         ];
     }
@@ -57,7 +59,8 @@ class ThemeService
 
         $themeId = $session->current_theme_id;
         $question = ThemeQuestion::findOrFail($questionId);
-        $correct = AnswerGrader::isCorrect(
+        $timedOut = $this->blitzTimer->hasExpired($session, $question->question_type);
+        $correct = ! $timedOut && AnswerGrader::isCorrect(
             $question->question_type,
             $question->correct_answer,
             $userAnswer,
@@ -68,8 +71,9 @@ class ThemeService
 
         $result = [
             'correct' => $correct,
+            'timed_out' => $timedOut,
             'points_awarded' => 0,
-            'feedback' => $correct ? $question->feedback_correct : $question->feedback_wrong,
+            'feedback' => $timedOut ? 'Tijd voorbij! '.$question->feedback_wrong : ($correct ? $question->feedback_correct : $question->feedback_wrong),
             'correct_answer' => $correct ? null : $question->correct_answer,
             'theme_complete' => false,
             'theme_completion_bonus' => 0,
@@ -96,7 +100,7 @@ class ThemeService
             $result['trigger_led_krans'] = true;
         }
 
-        $session->update(['current_theme_id' => null, 'current_theme_question_id' => null]);
+        $session->update(['current_theme_id' => null, 'current_theme_question_id' => null, 'blitz_deadline_ms' => null]);
 
         // Right or wrong, the row that earned this question goes back to black and white.
         $this->badgeboard->resetCompletedRows($session);

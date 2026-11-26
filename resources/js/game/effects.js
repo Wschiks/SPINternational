@@ -51,6 +51,7 @@ export function effectsMixin() {
         },
 
         celebrate(kind = 'correct') {
+            this.playSound?.(kind);
             if (this.reducedMotion) return;
             clearTimeout(celebrationTimer);
             this.celebration = kind;

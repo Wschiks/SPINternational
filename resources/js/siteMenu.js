@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 const SETTINGS = {
+    soundEnabled: { key: 'spin.settings.sound', defaultValue: true },
     animationsEnabled: { key: 'spin.settings.animations', defaultValue: true },
     buttonHintsEnabled: { key: 'spin.settings.buttonHints', defaultValue: true },
     highContrastEnabled: { key: 'spin.settings.highContrast', defaultValue: false },
@@ -31,6 +32,7 @@ export function createSiteMenu() {
         sessionId: null,
         currentScore: null,
         scoreHistory: [],
+        soundEnabled: readSetting(SETTINGS.soundEnabled),
         animationsEnabled: readSetting(SETTINGS.animationsEnabled),
         buttonHintsEnabled: readSetting(SETTINGS.buttonHintsEnabled),
         highContrastEnabled: readSetting(SETTINGS.highContrastEnabled),
@@ -104,6 +106,7 @@ export function createSiteMenu() {
 
             window.dispatchEvent(new CustomEvent('game-settings-changed', {
                 detail: {
+                    soundEnabled: this.soundEnabled,
                     animationsEnabled: this.animationsEnabled,
                     buttonHintsEnabled: this.buttonHintsEnabled,
                     highContrastEnabled: this.highContrastEnabled,

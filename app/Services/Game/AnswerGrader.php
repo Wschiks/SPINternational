@@ -98,27 +98,87 @@ class AnswerGrader
         return false;
     }
 
-    /** $hotspotCoords: [[{x,y}, ...]] one polygon of percentage points. $user: {x,y}. */
+    /** Hotspots are alternative polygons; an answer is one point in image percentages. */
     private static function insideHotspot(mixed $hotspotCoords, mixed $user): bool
     {
-        if (! is_array($hotspotCoords) || ! isset($hotspotCoords[0]) || ! is_array($user)) {
+        if (! is_array($hotspotCoords) || ! self::isPercentagePoint($user)) {
             return false;
         }
 
-        $polygon = $hotspotCoords[0];
-        $x = (float) ($user['x'] ?? -1);
-        $y = (float) ($user['y'] ?? -1);
+        foreach ($hotspotCoords as $polygon) {
+            if (! is_array($polygon) || count($polygon) < 3) {
+                continue;
+            }
+
+            $vertices = [];
+            foreach ($polygon as $point) {
+                if (! self::isPercentagePoint($point)) {
+                    continue 2;
+                }
+
+                $vertices[] = ['x' => (float) $point['x'], 'y' => (float) $point['y']];
+            }
+
+            if (self::polygonContainsPoint($vertices, (float) $user['x'], (float) $user['y'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function isPercentagePoint(mixed $point): bool
+    {
+        if (! is_array($point)) {
+            return false;
+        }
+
+        foreach (['x', 'y'] as $axis) {
+            if (! isset($point[$axis]) || ! is_numeric($point[$axis])) {
+                return false;
+            }
+
+            $coordinate = (float) $point[$axis];
+            if (! is_finite($coordinate) || $coordinate < 0 || $coordinate > 100) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  list<array{x: float, y: float}>  $polygon
+     */
+    private static function polygonContainsPoint(array $polygon, float $x, float $y): bool
+    {
+        $vertexCount = count($polygon);
+        $signedArea = 0.0;
+        for ($index = 0; $index < $vertexCount; $index++) {
+            $start = $polygon[$index];
+            $end = $polygon[($index + 1) % $vertexCount];
+            $signedArea += $start['x'] * $end['y'] - $end['x'] * $start['y'];
+        }
+
+        if (abs($signedArea) < 1e-8) {
+            return false;
+        }
 
         $inside = false;
-        $n = count($polygon);
-        for ($i = 0, $j = $n - 1; $i < $n; $j = $i++) {
-            $xi = (float) $polygon[$i]['x'];
-            $yi = (float) $polygon[$i]['y'];
-            $xj = (float) $polygon[$j]['x'];
-            $yj = (float) $polygon[$j]['y'];
+        for ($index = 0; $index < $vertexCount; $index++) {
+            $start = $polygon[$index];
+            $end = $polygon[($index + 1) % $vertexCount];
+            $crossProduct = ($x - $start['x']) * ($end['y'] - $start['y'])
+                - ($y - $start['y']) * ($end['x'] - $start['x']);
 
-            $intersect = (($yi > $y) !== ($yj > $y))
-                && ($x < ($xj - $xi) * ($y - $yi) / (($yj - $yi) ?: 0.0001) + $xi);
+            if (abs($crossProduct) < 1e-8
+                && $x >= min($start['x'], $end['x']) && $x <= max($start['x'], $end['x'])
+                && $y >= min($start['y'], $end['y']) && $y <= max($start['y'], $end['y'])) {
+                return true;
+            }
+
+            $intersect = (($start['y'] > $y) !== ($end['y'] > $y))
+                && ($x < ($end['x'] - $start['x']) * ($y - $start['y']) / ($end['y'] - $start['y']) + $start['x']);
 
             if ($intersect) {
                 $inside = ! $inside;

@@ -6,6 +6,7 @@ import { themeMixin } from './theme';
 import { ledKransMixin } from './ledkrans';
 import { questionMixin } from './question';
 import { effectsMixin } from './effects';
+import { soundsMixin } from './sounds';
 import { tutorialMixin } from './tutorial';
 import { progressMixin } from './progress';
 import { t } from '../i18n.js';
@@ -62,10 +63,12 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
         ...ledKransMixin(ledKrans),
         ...questionMixin(),
         ...effectsMixin(),
+        ...soundsMixin(assetPaths.sounds),
         ...tutorialMixin(),
         ...progressMixin(),
 
         init() {
+            this.initSounds();
             this.initEffects();
             this.initTutorial();
 
@@ -81,6 +84,9 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
         },
 
         destroy() {
+            this.destroyQuestionMedia();
+            this.destroySounds();
+            this.cancelPairDrag();
             this.destroyEffects();
             this.destroyTutorial();
             clearInterval(this.ledTimer);

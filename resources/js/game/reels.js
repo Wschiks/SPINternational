@@ -34,6 +34,7 @@ export function reelsMixin() {
                 data = await this.api('POST', `/game/${this.sessionId}/spin`, {});
                 this.applyState(data);
                 this.message = t('Spin: -:cost punten', { cost: this.spinCost });
+                this.playSound?.('spin');
             } catch (error) {
                 this.spinning = false;
                 this.message = error.message || t('Spinnen is niet gelukt. Probeer opnieuw.');

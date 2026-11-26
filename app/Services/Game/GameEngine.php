@@ -30,6 +30,7 @@ class GameEngine
         private BadgeboardService $badgeboard,
         private ThemeService $themes,
         private ScoreService $score,
+        private BlitzTimer $blitzTimer,
     ) {}
 
     public function start(User $user, int $level): GameSession
@@ -103,7 +104,41 @@ class GameEngine
     {
         $this->assertActive($session);
 
-        return $this->reels->hold($session, $reelNumber);
+        if ($session->current_theme_question_id) {
+            throw new RuntimeException('Beantwoord eerst de actieve themavraag.');
+        }
+
+        $result = $this->reels->hold($session, $reelNumber);
+        $session->update(['blitz_deadline_ms' => null]);
+        $result['timer'] = ($result['question']['type'] ?? null) === 'blitz' ? $this->blitzTimer->state($session) : null;
+
+        return $result;
+    }
+
+    /** @return array{time_limit_seconds: int, deadline_at: string|null, remaining_ms: int} */
+    public function questionReady(GameSession $session, int $questionId, string $kind): array
+    {
+        $this->assertActive($session);
+
+        if ($kind === 'theme') {
+            if ($session->current_question_id || ! $session->current_theme_id || $session->current_theme_question_id !== $questionId) {
+                throw new RuntimeException('That theme question is no longer active.');
+            }
+
+            $question = ThemeQuestion::findOrFail($questionId);
+        } else {
+            if ($session->current_question_id !== $questionId) {
+                throw new RuntimeException('That question is no longer active.');
+            }
+
+            $question = Question::findOrFail($questionId);
+        }
+
+        if ($question->question_type !== 'blitz') {
+            throw new RuntimeException('Deze vraag heeft geen blitz-timer.');
+        }
+
+        return $this->blitzTimer->start($session);
     }
 
     public function answer(GameSession $session, int $questionId, mixed $userAnswer): array
@@ -115,7 +150,8 @@ class GameEngine
         }
 
         $question = Question::findOrFail($questionId);
-        $correct = AnswerGrader::isCorrect(
+        $timedOut = $this->blitzTimer->hasExpired($session, $question->question_type);
+        $correct = ! $timedOut && AnswerGrader::isCorrect(
             $question->question_type,
             $question->correct_answer,
             $userAnswer,
@@ -126,8 +162,9 @@ class GameEngine
 
         $result = [
             'correct' => $correct,
+            'timed_out' => $timedOut,
             'points_awarded' => 0,
-            'feedback' => $correct ? $question->feedback_correct : $question->feedback_wrong,
+            'feedback' => $timedOut ? 'Tijd voorbij! '.$question->feedback_wrong : ($correct ? $question->feedback_correct : $question->feedback_wrong),
             'correct_answer' => $correct ? null : $question->correct_answer,
             'badgeboard_update' => null,
             'vertical_bonus' => null,
@@ -163,6 +200,7 @@ class GameEngine
             'current_question_id' => null,
             'current_points' => null,
             'current_reel_index' => null,
+            'blitz_deadline_ms' => null,
         ]);
 
         $result['new_score'] = $session->refresh()->current_score;
@@ -182,12 +220,13 @@ class GameEngine
         $this->score->award($session, -20, 'penalty_skip', $session->current_question_id);
 
         $question = $this->questions->pickQuestion($session->current_category_id, $session->level_selected, $session->used_question_ids ?? []);
-        $session->update(['current_question_id' => $question->id]);
+        $session->update(['current_question_id' => $question->id, 'blitz_deadline_ms' => null]);
 
         return [
             'penalty' => -20,
             'new_score' => $session->refresh()->current_score,
             'question' => $question->toPublicArray(),
+            'timer' => $question->question_type === 'blitz' ? $this->blitzTimer->state($session) : null,
             'points' => $session->current_points,
         ];
     }
@@ -209,6 +248,7 @@ class GameEngine
             'current_question_id' => null,
             'current_points' => null,
             'current_reel_index' => null,
+            'blitz_deadline_ms' => null,
         ]);
 
         return ['penalty' => -10, 'new_score' => $session->refresh()->current_score];
@@ -313,7 +353,7 @@ class GameEngine
     }
 
     /**
-     * @return array{kind: 'regular'|'theme', question: array<string, mixed>, points: int, slot: int|null}|null
+     * @return array{kind: 'regular'|'theme', question: array<string, mixed>, points: int, slot: int|null, timer: array<string, mixed>|null}|null
      */
     private function activeQuestion(GameSession $session): ?array
     {
@@ -325,6 +365,7 @@ class GameEngine
                 'question' => $question->toPublicArray(),
                 'points' => (int) $session->current_points,
                 'slot' => null,
+                'timer' => $question->question_type === 'blitz' ? $this->blitzTimer->state($session) : null,
             ] : null;
         }
 
@@ -344,6 +385,7 @@ class GameEngine
                 default => 50,
             },
             'slot' => min(3, $session->{$checksColumn} + 1),
+            'timer' => $question->question_type === 'blitz' ? $this->blitzTimer->state($session) : null,
         ] : null;
     }
 }

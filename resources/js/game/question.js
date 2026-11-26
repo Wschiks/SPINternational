@@ -2,68 +2,35 @@ import { t } from '../i18n.js';
 // The question modal: opening it, building the answer draft for every
 // question type, submitting it, and the follow-up effects (LED bonus,
 // theme unlock, win) that a correct/wrong answer can trigger.
-const BLITZ_SECONDS = 5;
+import { pairsMixin } from './pairs.js';
+import { questionMediaMixin } from './questionMedia.js';
 
 export function questionMixin() {
-    let blitzTimer;
-
     return {
+        ...pairsMixin(),
+        ...questionMediaMixin(),
         hasQuestion: false,
         isThemeQuestion: false,
         themeSlot: null,
         question: null,
         draft: null,
         feedback: null,
-        pairPending: null,
         questionPoints: 0,
         submitting: false,
         questionActionPending: false,
-        blitzSecondsLeft: 0,
-        zoomOrigin: null,
 
         openQuestion(q, isTheme, slot, points) {
+            this.resetPairInteraction();
             this.question = q;
             this.isThemeQuestion = isTheme;
             this.themeSlot = slot;
             this.hasQuestion = true;
             this.questionPoints = points;
             this.feedback = null;
-            this.pairPending = null;
             this.questionActionPending = false;
+            this.submitting = false;
             this.draft = ['mc_2goed', 'mc_3goed', 'volgorde', 'matching', 'sleep'].includes(q.type) ? [] : null;
-            this.zoomOrigin = null;
-            this.startBlitzTimer(q.type === 'blitz');
-        },
-
-        // A blitz photo is only shown for a few seconds; the answers stay.
-        startBlitzTimer(isBlitz) {
-            clearInterval(blitzTimer);
-            this.blitzSecondsLeft = isBlitz ? BLITZ_SECONDS : 0;
-            if (!isBlitz) return;
-
-            blitzTimer = setInterval(() => {
-                this.blitzSecondsLeft -= 1;
-                if (this.blitzSecondsLeft <= 0) clearInterval(blitzTimer);
-            }, 1000);
-        },
-
-        // Zoom photos: a tap zooms in on that spot, the next tap zooms back out.
-        toggleZoom(event) {
-            if (this.zoomOrigin) {
-                this.zoomOrigin = null;
-                return;
-            }
-            const rect = event.currentTarget.getBoundingClientRect();
-            this.zoomOrigin = {
-                x: ((event.clientX - rect.left) / rect.width) * 100,
-                y: ((event.clientY - rect.top) / rect.height) * 100,
-            };
-        },
-
-        zoomStyle() {
-            return this.zoomOrigin
-                ? `transform:scale(2.5);transform-origin:${this.zoomOrigin.x}% ${this.zoomOrigin.y}%`
-                : '';
+            this.resetQuestionMedia();
         },
 
         devShowAnswers: globalThis.localStorage?.getItem?.('devShowAnswers') === '1',
@@ -100,12 +67,6 @@ export function questionMixin() {
             return '';
         },
 
-        devHotspotPolygon() {
-            const poly = this.question?.hotspots?.[0];
-            if (!this.devShowAnswers || !poly) return '';
-            return 'polygon(' + poly.map((p) => `${p.x}% ${p.y}%`).join(', ') + ')';
-        },
-
         optionText(key) {
             const opt = (this.question?.options || []).find((o) => o.key === key);
             return opt ? opt.text : key;
@@ -123,106 +84,53 @@ export function questionMixin() {
             this.draft.push(key);
         },
 
-        pickPair(side, key) {
-            if (side === 'from') {
-                this.pairPending = key;
-                return;
+        async submit(timedOut = false, unavailableImage = false) {
+            if (this.submitting || this.questionActionPending || this.feedback) return;
+            if (timedOut && (this.question?.type !== 'blitz' || !this.blitzExpired)) return;
+            if (unavailableImage && (!this.hasQuestionImage() || !this.questionImageError)) return;
+            if (!timedOut && !unavailableImage && (this.draft === null || this.draft === undefined || !this.canAnswerQuestion())) return;
+            if (!timedOut && !unavailableImage && this.question?.type === 'blitz') {
+                this.updateBlitzClock();
+                if (this.blitzExpired) return;
             }
-            if (!this.pairPending) return;
-            this.draft = this.draft || [];
-            this.draft = this.draft.filter((p) => p.from !== this.pairPending);
-            this.draft.push({ from: this.pairPending, to: key });
-            this.pairPending = null;
-        },
-
-        // Drag a left answer onto a right one, with mouse or touch. A plain tap
-        // doesn't move far enough to start a drag, so tapping still uses pickPair.
-        startPairDrag(event, key) {
-            if (event.button > 0) return;
-            const source = event.currentTarget;
-            const label = (this.question?.options?.left || []).find((option) => option.key === key)?.text ?? '';
-            let ghost = null;
-
-            const move = (moveEvent) => {
-                if (!ghost && Math.hypot(moveEvent.clientX - event.clientX, moveEvent.clientY - event.clientY) < 8) return;
-                if (!ghost) {
-                    ghost = document.createElement('div');
-                    ghost.className = 'pair-drag-ghost';
-                    ghost.textContent = label;
-                    ghost.style.width = `${source.offsetWidth}px`;
-                    document.body.append(ghost);
-                }
-                ghost.style.transform = `translate(${moveEvent.clientX - source.offsetWidth / 2}px, ${moveEvent.clientY - 24}px)`;
-            };
-            const end = (endEvent) => {
-                window.removeEventListener('pointermove', move);
-                window.removeEventListener('pointerup', end);
-                window.removeEventListener('pointercancel', end);
-                if (!ghost) return;
-                ghost.remove();
-                const target = document.elementFromPoint(endEvent.clientX, endEvent.clientY)?.closest('[data-pair-target]');
-                if (target) {
-                    this.pairPending = key;
-                    this.pickPair('to', target.dataset.pairTarget);
-                }
-            };
-
-            window.addEventListener('pointermove', move);
-            window.addEventListener('pointerup', end);
-            window.addEventListener('pointercancel', end);
-        },
-
-        pairClass(side, key) {
-            const paired = (this.draft || []).some((p) => p[side] === key);
-            if (paired) return 'border-cyan-300 bg-cyan-950 text-cyan-50';
-            if (side === 'from' && this.pairPending === key) return 'border-fuchsia-300 bg-fuchsia-950 text-fuchsia-50';
-            return 'border-white/15 bg-white/5 hover:border-cyan-400 hover:bg-white/10';
-        },
-
-        pairedWithLabel(side, key) {
-            const pair = (this.draft || []).find((candidate) => candidate[side] === key);
-            if (!pair) return '';
-
-            const otherSide = side === 'from' ? 'right' : 'left';
-            const otherKey = side === 'from' ? pair.to : pair.from;
-            const option = (this.question?.options?.[otherSide] || []).find((candidate) => candidate.key === otherKey);
-
-            return option ? `${side === 'from' ? '\u2192' : '\u2190'} ${option.text}` : '';
-        },
-
-        clickHotspot(evt) {
-            const rect = evt.currentTarget.getBoundingClientRect();
-            const x = ((evt.clientX - rect.left) / rect.width) * 100;
-            const y = ((evt.clientY - rect.top) / rect.height) * 100;
-            this.draft = { x, y };
-            this.submit();
-        },
-
-        async submit() {
-            if (this.submitting || this.feedback || this.draft === null || this.draft === undefined) return;
+            if (['matching', 'sleep'].includes(this.question?.type) && !this.pairsComplete()) return;
+            this.cancelPairDrag();
             this.submitting = true;
+            this.blitzError = '';
+            const version = this.questionMediaVersion;
             const path = this.isThemeQuestion
                 ? `/game/${this.sessionId}/theme-answer`
                 : `/game/${this.sessionId}/answer`;
             let data;
             try {
-                data = await this.api('POST', path, { question_id: this.question.id, answer: this.draft });
+                data = await this.api('POST', path, { question_id: this.question.id, answer: timedOut || unavailableImage ? null : this.draft });
             } catch (error) {
+                if (version !== this.questionMediaVersion) return;
                 this.message = error.message || t('Antwoord versturen is niet gelukt. Probeer opnieuw.');
+                if (unavailableImage) this.questionImageActionError = this.message;
+                if (this.question?.type === 'blitz') this.blitzError = this.message;
                 return;
             } finally {
-                this.submitting = false;
+                if (version === this.questionMediaVersion) this.submitting = false;
             }
+            if (version !== this.questionMediaVersion) return;
+            this.stopBlitzClock();
+            this.blitzError = '';
             this.feedback = { correct: data.correct, text: data.feedback, points: data.points_awarded };
             this.applyState(data.state);
 
             if (data.correct) {
                 this.lastPointsLabel = String(data.points_awarded);
                 this.celebrate(data.game_won ? 'win' : 'correct');
+            } else {
+                this.playSound?.('wrong');
             }
-            this.message = data.correct ? t('Goed antwoord! +:points punten', { points: data.points_awarded }) : t('Helaas, geen punten erbij.');
+            this.message = data.timed_out ? t('Tijd verstreken! Geen punten erbij.')
+                : data.correct ? t('Goed antwoord! +:points punten', { points: data.points_awarded }) : t('Helaas, geen punten erbij.');
 
-            setTimeout(() => this.closeQuestionAndFollowUp(data), 5000);
+            setTimeout(() => {
+                if (version === this.questionMediaVersion) this.closeQuestionAndFollowUp(data);
+            }, 5000);
         },
 
         async skip() {
@@ -230,6 +138,7 @@ export function questionMixin() {
                 return;
             }
 
+            this.cancelPairDrag();
             this.questionActionPending = true;
 
             try {
@@ -242,6 +151,7 @@ export function questionMixin() {
                 this.message = error.message || t('De vraag overslaan is niet gelukt.');
             } finally {
                 this.questionActionPending = false;
+                this.resumeBlitzClock();
             }
         },
 
@@ -250,15 +160,17 @@ export function questionMixin() {
                 return;
             }
 
+            this.cancelPairDrag();
             this.questionActionPending = true;
 
             try {
                 const data = await this.api('POST', `/game/${this.sessionId}/reject`, {});
                 this.applyState(data.state);
                 this.hasQuestion = false;
+                this.destroyQuestionMedia();
                 this.question = null;
                 this.draft = null;
-                this.pairPending = null;
+                this.resetPairInteraction();
                 this.heldReelIndex = null;
                 this.lastPointsLabel = '-10';
                 this.message = t('Vraag afgewezen: -10 punten');
@@ -266,10 +178,12 @@ export function questionMixin() {
                 this.message = error.message || t('De vraag afwijzen is niet gelukt.');
             } finally {
                 this.questionActionPending = false;
+                this.resumeBlitzClock();
             }
         },
 
         closeQuestionAndFollowUp(data) {
+            this.destroyQuestionMedia();
             if (!this.isThemeQuestion && this.heldReelIndex !== null) {
                 // Right or wrong, this reel can't be held again until the next spin.
                 this.reels[this.heldReelIndex].used = true;
@@ -281,7 +195,7 @@ export function questionMixin() {
             this.question = null;
             this.feedback = null;
             this.draft = null;
-            this.pairPending = null;
+            this.resetPairInteraction();
 
             const followUps = [];
             if (data.trigger_led_krans) followUps.push((done) => this.runLedKrans(done));

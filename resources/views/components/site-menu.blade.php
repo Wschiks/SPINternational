@@ -116,6 +116,7 @@
 
             <section x-show="activePanel === 'settings'" class="flex flex-col gap-2 px-1 py-2">
                 <template x-for="setting in [
+                    { key: 'soundEnabled', label: @js(__('Geluid')), help: @js(__('Wisselende effecten en een scheet met galm bij een fout antwoord')) },
                     { key: 'animationsEnabled', label: @js(__('Animaties')), help: @js(__('Confetti en bewegende effecten')) },
                     { key: 'buttonHintsEnabled', label: @js(__('Knophints')), help: @js(__('Korte uitleg bij aanwijzen of focussen')) },
                     { key: 'highContrastEnabled', label: @js(__('Hoog contrast')), help: @js(__('Extra duidelijke randen en focus')) },
@@ -136,6 +137,13 @@
                                     class="px-3 py-1.5 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-emerald-300 {{ app()->getLocale() === $locale ? 'bg-emerald-500 text-white' : 'text-slate-300 hover:bg-white/10' }}">{{ $localeLabel }}</button>
                         @endforeach
                     </form>
+                </div>
+
+                <div x-show="sessionId" class="flex flex-wrap gap-2 pt-2">
+                    <button type="button" @click="$dispatch('preview-game-sound', 'correct')" :disabled="!soundEnabled"
+                            class="rounded-lg border border-cyan-300/30 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-40">{{ __('Test goed antwoord') }}</button>
+                    <button type="button" @click="$dispatch('preview-game-sound', 'wrong')" :disabled="!soundEnabled"
+                            class="rounded-lg border border-fuchsia-300/30 px-3 py-2 text-xs font-bold text-fuchsia-200 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-fuchsia-300 disabled:cursor-not-allowed disabled:opacity-40">{{ __('Test scheet + galm') }}</button>
                 </div>
             </section>
         </div>
