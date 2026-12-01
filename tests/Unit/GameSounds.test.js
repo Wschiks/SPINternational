@@ -85,7 +85,7 @@ function audioEnvironment(context, savedSetting = null) {
         Object.defineProperty(globalThis, key, { value, writable: true, configurable: true });
     }
 
-    const game = soundsMixin({ wrong: '/audio/game/fart-with-reverb.mp3' });
+    const game = soundsMixin({ wrong: '/audio/game/windows-xp-error.mp3' });
     game.initSounds();
     context.after(() => {
         game.destroySounds();
@@ -144,7 +144,7 @@ test('incorrect answers play the exact downloaded recording and reuse its decode
     await game.playSound('wrong');
 
     const source = instances[0].sources[0];
-    assert.deepEqual(downloads.map((download) => download.url), ['/audio/game/fart-with-reverb.mp3']);
+    assert.deepEqual(downloads.map((download) => download.url), ['/audio/game/windows-xp-error.mp3']);
     assert.deepEqual(instances[0].decoded, [encodedSound]);
     assert.equal(source.buffer, decodedSound);
     assert.equal(instances[0].sources[1].buffer, decodedSound);

@@ -2,7 +2,7 @@
     @php
         $assetPaths = [
             'sounds' => [
-                'wrong' => asset('audio/game/fart-with-reverb.mp3'),
+                'wrong' => asset('audio/game/windows-xp-error.mp3'),
             ],
             'badgeboard' => asset('images/game/badgeboard'),
             'checkboxes' => asset('images/game/checkboxes'),
