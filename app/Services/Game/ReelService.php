@@ -8,8 +8,7 @@ use RuntimeException;
 
 /**
  * Spinning, holding and unholding the 3 reels. A round is at most 2 spins, like a
- * fruit machine: hold reels after the first spin, and a question only comes once
- * all 3 reels are held on the same symbol. The spin after that starts a new round.
+ * fruit machine. Each held reel opens a question for its symbol.
  */
 class ReelService
 {
@@ -84,12 +83,9 @@ class ReelService
         $held = [...($session->held_reels ?? []), $reelNumber];
         $session->update(['held_reels' => $held]);
 
-        if (count($held) < 3 || count(array_unique($reels)) > 1) {
-            return ['question' => null, 'points' => null, 'match_type' => $session->current_match_type];
-        }
-
         $categoryId = $reels[$reelNumber - 1];
-        $points = $this->pointsForMatch(3, $session->level_selected);
+        $matchCount = array_count_values($reels)[$categoryId];
+        $points = $this->pointsForMatch($matchCount, $session->level_selected);
 
         $question = $this->questions->pickQuestion($categoryId, $session->level_selected, $session->used_question_ids ?? []);
 

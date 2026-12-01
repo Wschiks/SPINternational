@@ -22,7 +22,7 @@ return [
     'Houd een rol vast' => 'Hold a reel',
     'Je start met :score punten. Kies SPIN!' => 'You start with :score points. Choose SPIN!',
     'Jouw spelmenu' => 'Your game menu',
-    'Zet rollen vast met HOLD. Staan er drie dezelfde vast? Dan krijg je een vraag.' => 'Lock reels with HOLD. Three of a kind held? Then you get a question.',
+    'Kies HOLD onder een rol om een vraag te openen.' => 'Choose HOLD below a reel to open a question.',
     'Klaar om te spinnen' => 'Ready to spin',
     'LED-bonus' => 'LED bonus',
     'Let op je punten' => 'Watch your points',

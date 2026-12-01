@@ -94,18 +94,21 @@ class GamePointsTest extends TestCase
         $this->assertDatabaseMissing('score_events', ['event_type' => 'spin_cost']);
     }
 
-    public function test_holding_reels_without_three_of_a_kind_gives_no_question(): void
+    #[TestWith([[7, 2, 3], 10])]
+    #[TestWith([[7, 7, 3], 40])]
+    #[TestWith([[7, 7, 7], 50])]
+    public function test_each_hold_opens_its_category_question(array $reels, int $points): void
     {
         $session = $this->startGameSession();
-        QuestionFactory::new()->create();
-        $session->update(['current_reel_result' => [7, 7, 3]]);
+        $question = QuestionFactory::new()->create();
+        $session->update(['current_reel_result' => $reels]);
 
-        $this->postJson("/game/{$session->id}/hold", ['reel' => 1])->assertOk()->assertJsonPath('question', null);
-        $this->postJson("/game/{$session->id}/hold", ['reel' => 2])->assertOk()->assertJsonPath('question', null);
-        $this->postJson("/game/{$session->id}/hold", ['reel' => 3])->assertOk()
-            ->assertJsonPath('question', null)
-            ->assertJsonPath('state.held_reels', [1, 2, 3])
-            ->assertJsonPath('state.active_question', null);
+        $this->postJson("/game/{$session->id}/hold", ['reel' => 1])->assertOk()
+            ->assertJsonPath('question.id', $question->id)
+            ->assertJsonPath('points', $points)
+            ->assertJsonPath('state.held_reels', [1])
+            ->assertJsonPath('state.active_question.question.id', $question->id);
+        $this->assertDatabaseHas('game_sessions', ['id' => $session->id, 'current_question_id' => $question->id]);
     }
 
     public function test_the_spin_after_the_second_spin_of_a_round_releases_every_reel(): void
@@ -113,7 +116,7 @@ class GamePointsTest extends TestCase
         $session = $this->startGameSession();
 
         $this->postJson("/game/{$session->id}/spin")->assertOk()->assertJsonPath('round_spins', 1);
-        $this->postJson("/game/{$session->id}/hold", ['reel' => 1])->assertOk();
+        $session->update(['held_reels' => [1]]);
         $this->postJson("/game/{$session->id}/spin")->assertOk()
             ->assertJsonPath('round_spins', 2)
             ->assertJsonPath('held_reels', [1]);
@@ -239,6 +242,7 @@ class GamePointsTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('penalty', -10)
+            ->assertJsonPath('state.held_reels', [1, 2])
             ->assertJsonPath('state.current_score', 90)
             ->assertJsonPath('state.active_question', null);
         $this->assertDatabaseHas('game_sessions', [
@@ -323,6 +327,39 @@ class GamePointsTest extends TestCase
             ->assertJsonPath('state.themes.1.active', $answerRight)
             ->assertJsonPath('state.badgeboard.icon_states.4', [1 => 0, 2 => 0, 3 => null, 4 => 0, 5 => 0])
             ->assertJsonPath('state.badgeboard.horizontals.4', false);
+    }
+
+    #[TestWith(['hold'])]
+    #[TestWith(['unhold'])]
+    public function test_reel_actions_cannot_interrupt_a_pending_bonus(string $action): void
+    {
+        $session = $this->startGameSession();
+        $session->update(['current_reel_result' => [7, 2, 3], 'held_reels' => [2], 'led_krans_pending' => true]);
+
+        $this->postJson("/game/{$session->id}/{$action}", ['reel' => $action === 'hold' ? 1 : 2])->assertUnprocessable();
+
+        $this->assertSame([2], $session->fresh()->held_reels);
+        $this->assertNull($session->fresh()->current_question_id);
+    }
+
+    public function test_winning_game_can_claim_its_last_bonus_once_and_updates_leaderboard(): void
+    {
+        $session = $this->startGameSession();
+        $session->update([
+            'theme_duurzaamheid_active' => true, 'theme_ict_active' => true,
+            'theme_inclusie_active' => true, 'theme_wereldburger_active' => true,
+            'theme_duurzaamheid_checks' => 3, 'theme_ict_checks' => 3,
+            'theme_inclusie_checks' => 3, 'theme_wereldburger_checks' => 3,
+            'led_krans_pending' => true,
+        ]);
+        app(GameEngine::class)->checkWin($session);
+
+        $response = $this->postJson("/game/{$session->id}/led-krans/stop", ['index' => 0])->assertOk();
+        $score = 100 + $response->json('points');
+        $this->assertDatabaseHas('game_sessions', ['id' => $session->id, 'final_score' => $score, 'led_krans_pending' => false]);
+        $this->assertDatabaseHas('leaderboard', ['session_id' => $session->id, 'final_score' => $score]);
+        $this->postJson("/game/{$session->id}/led-krans/stop", ['index' => 0])->assertUnprocessable();
+        $this->assertSame($score, $session->fresh()->current_score);
     }
 
     private function startGameSession(int $level = 1): GameSession

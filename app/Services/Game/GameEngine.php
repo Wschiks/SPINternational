@@ -3,6 +3,7 @@
 namespace App\Services\Game;
 
 use App\Models\GameSession;
+use App\Models\Leaderboard;
 use App\Models\Question;
 use App\Models\ScoreEvent;
 use App\Models\ThemeQuestion;
@@ -93,8 +94,12 @@ class GameEngine
     {
         $this->assertActive($session);
 
-        if ($session->current_question_id) {
+        if ($session->current_question_id || $session->current_theme_question_id) {
             throw new RuntimeException(__('Cannot unhold while a question is active.'));
+        }
+
+        if ($session->led_krans_pending) {
+            throw new RuntimeException(__('Pak eerst je bonus met STOP.'));
         }
 
         return $this->reels->unhold($session, $reelNumber);
@@ -103,6 +108,10 @@ class GameEngine
     public function hold(GameSession $session, int $reelNumber): array
     {
         $this->assertActive($session);
+
+        if ($session->led_krans_pending) {
+            throw new RuntimeException(__('Pak eerst je bonus met STOP.'));
+        }
 
         if ($session->current_theme_question_id) {
             throw new RuntimeException('Beantwoord eerst de actieve themavraag.');
@@ -243,6 +252,7 @@ class GameEngine
 
         // Rejecting only cancels this attempt — the reel stays unheld and
         // available, along with the rest of this spin's other reels.
+        $this->reels->unhold($session, $session->current_reel_index);
         $session->update([
             'current_category_id' => null,
             'current_question_id' => null,
@@ -256,8 +266,6 @@ class GameEngine
 
     public function ledKransStop(GameSession $session, int $index): array
     {
-        $this->assertActive($session);
-
         if (! $session->led_krans_pending) {
             throw new RuntimeException(__('No LED krans bonus is pending.'));
         }
@@ -265,6 +273,12 @@ class GameEngine
         $segment = GameCatalog::LED_KRANS[$index] ?? GameCatalog::LED_KRANS[0];
         $this->score->award($session, $segment['points'], 'led_bonus', null);
         $session->update(['led_krans_pending' => false]);
+
+        // The winning theme answer still earns one final LED bonus.
+        if ($session->is_won) {
+            $session->update(['final_score' => $session->current_score]);
+            Leaderboard::where('session_id', $session->id)->update(['final_score' => $session->current_score]);
+        }
 
         return [
             'emoji' => $segment['emoji'],

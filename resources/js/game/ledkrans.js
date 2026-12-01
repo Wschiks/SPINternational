@@ -1,13 +1,43 @@
+import { t } from '../i18n.js';
 // The 20-segment LED krans bonus wheel that plays after a correct answer.
 export function ledKransMixin(ledSegments) {
     return {
         ledSegments,
         ledActive: false,
+        ledStopPending: false,
         ledIndex: 0,
         ledTimer: null,
         // During the win show after STOP: the set of tile indexes that are
         // lit in the current frame (null when no show is playing).
         ledFlash: null,
+
+        async pressStop() {
+            if (!this.ledActive || this.ledStopPending) return;
+            this.ledStopPending = true;
+            clearInterval(this.ledTimer);
+            try {
+                const data = await this.api('POST', `/game/${this.sessionId}/led-krans/stop`, { index: this.ledIndex });
+                this.applyState(data.state);
+                this.lastPointsLabel = String(data.points);
+                this.message = `+${data.points} bonus!`;
+                this.celebrate('bonus');
+                this.ledActive = false;
+                this.resumeFollowUps();
+            } catch (error) {
+                this.message = error.message || t('Er ging iets mis');
+                // The bonus may have been awarded before its response was lost.
+                try {
+                    const state = await this.api('GET', `/game/${this.sessionId}/state`);
+                    if (state.led_krans_pending === false) {
+                        this.applyState(state);
+                        this.ledActive = false;
+                        this.resumeFollowUps();
+                    }
+                } catch {}
+            } finally {
+                this.ledStopPending = false;
+            }
+        },
 
         // The lit tile and the one it just left (trail) get extra classes so
         // the light visibly travels around the krans.

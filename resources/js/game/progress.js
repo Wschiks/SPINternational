@@ -97,17 +97,20 @@ export function progressMixin() {
             this.hasReelResult = reelResults !== null;
             this.heldReelIndex = state.current_reel_index ? state.current_reel_index - 1 : null;
 
-            if (state.active_question) {
+            const restoreQuestion = () => {
+                if (!state.active_question) return;
                 this.openQuestion(
                     state.active_question.question,
                     state.active_question.kind === 'theme',
                     state.active_question.slot,
                     state.active_question.points,
                 );
-            }
+            };
 
-            if (state.led_krans_pending && !state.active_question) {
-                this.$nextTick(() => this.runLedKrans(() => {}));
+            if (state.led_krans_pending) {
+                this.$nextTick(() => this.runLedKrans(restoreQuestion));
+            } else {
+                restoreQuestion();
             }
         },
     };

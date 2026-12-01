@@ -18,7 +18,7 @@ const GAMEPLAY_STEPS = [
     {
         target: 'hold',
         title: t('Houd een rol vast'),
-        text: t('Zet rollen vast met HOLD. Staan er drie dezelfde vast? Dan krijg je een vraag.'),
+        text: t('Kies HOLD onder een rol om een vraag te openen.'),
     },
     {
         target: 'spin',

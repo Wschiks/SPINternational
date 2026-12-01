@@ -13,16 +13,18 @@ export function reelsMixin() {
         heldReelIndex: null,
         matchType: null,
         spinning: false,
+        reelActionPending: false,
 
         canSpin() {
             return this.started && !this.isWon && this.score >= this.spinCost
-                &&!this.spinning && !this.hasQuestion && !this.ledActive && !this.themeSpinActive;
+                && !this.spinning && !this.reelActionPending && !this.hasQuestion && !this.ledActive && !this.themeSpinActive;
         },
         canHold(i) {
-            return this.started && !this.spinning && !this.hasQuestion && this.hasReelResult && !this.reels[i].held && !this.reels[i].used;
+            return this.started && !this.isWon && !this.spinning && !this.reelActionPending && !this.hasQuestion
+                && !this.ledActive && !this.themeSpinActive && this.hasReelResult && !this.reels[i].held && !this.reels[i].used;
         },
         canUnhold(i) {
-            return this.started && !this.spinning && !this.hasQuestion && !this.ledActive && !this.themeSpinActive && this.reels[i].held;
+            return this.started && !this.isWon && !this.spinning && !this.reelActionPending && !this.hasQuestion && !this.ledActive && !this.themeSpinActive && this.reels[i].held;
         },
 
         async spin() {
@@ -85,13 +87,7 @@ export function reelsMixin() {
                 this.hasReelResult = true;
                 this.matchType = data.match_type;
                 this.lastPointsLabel = String(this.previewPoints(data.reels));
-                if (new Set(data.reels).size === 1) {
-                    this.message = t('Drie dezelfde! Zet ze vast met HOLD.');
-                } else if (data.round_spins >= 2) {
-                    this.message = t('Geen drie dezelfde. Spin voor een nieuwe ronde.');
-                } else {
-                    this.message = t('Zet rollen vast met HOLD en spin nog een keer.');
-                }
+                this.message = t('Kies HOLD onder een rol om een vraag te openen.');
             }, Math.max(...durations) + 80);
         },
 
@@ -101,33 +97,43 @@ export function reelsMixin() {
             return `transform:translateY(calc(45.88cqw - ${reel.offset} * 76.47cqw));transition:${transition};`;
         },
 
-        // Only 3 of the same symbol win a question, worth 50.
         previewPoints(finalReels) {
-            return new Set(finalReels).size === 1 ? 50 : 0;
+            const unique = new Set(finalReels).size;
+            return unique === 1 ? 50 : unique === 2 ? 40 : this.level * 10;
         },
 
         async hold(i) {
             if (!this.canHold(i)) return;
+            this.reelActionPending = true;
             try {
                 const data = await this.api('POST', `/game/${this.sessionId}/hold`, { reel: i + 1 });
                 this.applyState(data.state);
                 this.reels[i].held = true;
 
-                // The question only comes once all 3 reels are held on the same symbol.
                 if (data.question) {
                     this.heldReelIndex = i;
+                    this.lastPointsLabel = String(data.points);
                     this.openQuestion(data.question, false, null, data.points);
                 }
-            } catch (e) {}
+            } catch (error) {
+                this.message = error.message || t('Er ging iets mis');
+            } finally {
+                this.reelActionPending = false;
+            }
         },
 
         async unhold(i) {
             if (!this.canUnhold(i)) return;
+            this.reelActionPending = true;
             try {
                 const data = await this.api('POST', `/game/${this.sessionId}/unhold`, { reel: i + 1 });
                 this.applyState(data);
                 this.reels[i].held = false;
-            } catch (e) {}
+            } catch (error) {
+                this.message = error.message || t('Er ging iets mis');
+            } finally {
+                this.reelActionPending = false;
+            }
         },
 
         toggleHold(i) {

@@ -418,7 +418,7 @@
                     </div>
 
                     <!-- WIN MODAL -->
-                    <div x-show="isWon" x-cloak class="absolute inset-0 z-40 flex items-center justify-center bg-black/90 p-4">
+                    <div x-show="isWon && !bonusPending && !hasQuestion" x-cloak class="absolute inset-0 z-40 flex items-center justify-center bg-black/90 p-4">
                         <div class="border-4 border-yellow-400 rounded-2xl p-8 text-center max-w-sm neon-box text-yellow-300">
                             <div class="text-3xl mb-2">🏆 {{ __('YOU WON!') }} 🏆</div>
                             <div class="mb-4">{{ __('Final score:') }} <span x-text="score"></span></div>

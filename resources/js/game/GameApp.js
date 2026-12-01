@@ -49,6 +49,7 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
         lastPointsLabel: '0',
         message: t('Give it a spin'),
         isWon: false,
+        bonusPending: false,
 
         badge: { icon_states: {}, verticals: {}, horizontals: {} },
 
@@ -94,7 +95,7 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
         },
 
         get boardMessage() {
-            return this.reels.every((reel) => reel.held) && !this.isWon
+            return this.reels.every((reel) => reel.held) && !this.isWon && !this.hasQuestion && !this.ledActive && !this.themeSpinActive
                 ? t('Alle rollen vast! Druk op SPIN')
                 : this.message;
         },
@@ -125,6 +126,7 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
             this.themes = state.themes;
             this.themeCredits = state.theme_credits;
             this.isWon = state.is_won;
+            this.bonusPending = Boolean(state.led_krans_pending);
             this.showPointChange(this.scoreChange);
             this.saveProgress();
 
@@ -153,44 +155,16 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
         },
 
         canChangeLevel() {
-            return !this.hasQuestion && !this.spinning && !this.ledActive && !this.themeBlinkActive;
+            return !this.hasQuestion && !this.spinning && !this.ledActive && !this.themeSpinActive && !this.reelActionPending;
         },
         stopEnabled() {
-            return this.ledActive || this.themeBlinkActive;
+            return this.ledActive && !this.ledStopPending;
         },
 
         cycleLevel() {
             if (!this.canChangeLevel()) return;
             const next = this.level >= 3 ? 1 : this.level + 1;
             this.api('POST', `/game/${this.sessionId}/level`, { level: next }).then((state) => this.applyState(state));
-        },
-
-        // STOP is dual-purpose: it claims the LED krans bonus, or (if a theme
-        // is blinking instead) confirms the currently-lit theme.
-        async pressStop() {
-            if (this.ledActive) {
-                clearInterval(this.ledTimer);
-                this.ledActive = false;
-                const idx = this.ledIndex;
-                const data = await this.api('POST', `/game/${this.sessionId}/led-krans/stop`, { index: idx });
-                this.applyState(data.state);
-                this.lastPointsLabel = String(data.points);
-                this.message = `+${data.points} bonus!`;
-                this.celebrate('bonus');
-                this.resumeFollowUps();
-                return;
-            }
-            if (this.themeBlinkActive) {
-                clearInterval(this.themeBlinkTimer);
-                this.themeBlinkActive = false;
-                const themeId = this.themeBlinkList[this.themeBlinkIndex];
-                try {
-                    const data = await this.api('POST', `/game/${this.sessionId}/theme/select`, { theme_id: themeId });
-                    this.applyState(data.state);
-                    this.openQuestion(data.question, true, data.slot, data.points);
-                } catch (e) {}
-                this.resumeFollowUps();
-            }
         },
 
         resumeFollowUps() {

@@ -180,16 +180,18 @@ class BlitzTimerTest extends TestCase
             ->assertOk()->assertJsonPath('timer.deadline_at', null)->assertJsonPath('timer.remaining_ms', 10000);
     }
 
-    public function test_holding_an_incomplete_match_returns_no_question_or_timer(): void
+    public function test_holding_an_incomplete_match_opens_a_question_without_starting_its_timer(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user);
         $session = app(GameEngine::class)->start($user, 1);
         $session->update(['current_reel_result' => [7, 2, 3], 'round_spins' => 1]);
+        $question = QuestionFactory::new()->create(['question_type' => 'blitz']);
 
         $this->postJson("/game/{$session->id}/hold", ['reel' => 1])
-            ->assertOk()->assertJsonPath('question', null)->assertJsonPath('timer', null)
-            ->assertJsonPath('state.active_question', null)->assertJsonPath('state.held_reels', [1]);
+            ->assertOk()->assertJsonPath('question.id', $question->id)->assertJsonPath('timer.deadline_at', null)
+            ->assertJsonPath('timer.remaining_ms', 10000)
+            ->assertJsonPath('state.active_question.question.id', $question->id)->assertJsonPath('state.held_reels', [1]);
 
         $this->assertNull($session->fresh()->blitz_deadline_ms);
     }

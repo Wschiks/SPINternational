@@ -171,6 +171,7 @@ export function questionMixin() {
                 this.question = null;
                 this.draft = null;
                 this.resetPairInteraction();
+                if (this.heldReelIndex !== null) this.reels[this.heldReelIndex].held = false;
                 this.heldReelIndex = null;
                 this.lastPointsLabel = '-10';
                 this.message = t('Vraag afgewezen: -10 punten');

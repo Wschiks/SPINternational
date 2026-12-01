@@ -161,7 +161,8 @@ test('skip sends one request and opens the replacement question', async () => {
 });
 
 test('reject closes the active question after the server accepts it', async () => {
-    const game = { ...questionMixin(), sessionId: 4, heldReelIndex: 1, lastPointsLabel: '0', message: '' };
+    const game = { ...playableReels(), ...questionMixin(), sessionId: 4, heldReelIndex: 1, lastPointsLabel: '0', message: '' };
+    game.reels[1].held = true;
     game.openQuestion({ id: 7, type: 'mc_1goed' }, false, null, 10);
     game.api = async () => ({ state: {} });
     game.applyState = () => {};
@@ -173,6 +174,7 @@ test('reject closes the active question after the server accepts it', async () =
     assert.equal(game.heldReelIndex, null);
     assert.equal(game.lastPointsLabel, '-10');
     assert.equal(game.message, 'Vraag afgewezen: -10 punten');
+    assert.equal(game.reels[1].held, false);
 });
 
 test('saved progress restores reels and an active matching question', async (context) => {
@@ -266,4 +268,43 @@ test('a completed row spins its question mark onto the chosen theme, then opens 
     game.runLedKrans = () => {};
     game.closeQuestionAndFollowUp({ correct: false });
     assert.equal(game.badgeMiddleUrl(2), '/b/qmark.png');
+});
+
+test('hold requests serialize reel actions and release the lock after failure', async () => {
+    const game = { ...playableReels(), hasReelResult: true };
+    let rejectRequest;
+    let requests = 0;
+    game.api = () => { requests++; return new Promise((resolve, reject) => { rejectRequest = reject; }); };
+    const pending = game.hold(0);
+    await game.hold(1);
+    assert.equal(requests, 1);
+    assert.equal(game.canSpin(), false);
+    assert.equal(game.canHold(2), false);
+    rejectRequest(new Error('Connection lost'));
+    await pending;
+    assert.equal(game.canHold(0), true);
+    assert.equal(game.message, 'Connection lost');
+});
+
+test('holds are blocked during bonus and theme animations and after winning', () => {
+    for (const flag of ['ledActive', 'themeSpinActive', 'isWon']) {
+        const game = { ...playableReels(), hasReelResult: true, [flag]: true };
+        assert.equal(game.canHold(0), false);
+        game.reels[0].held = true;
+        assert.equal(game.canUnhold(0), false);
+    }
+});
+
+test('restoring a bonus and theme question waits for STOP before opening the question', () => {
+    const game = { ...reelsMixin(), ...progressMixin(), applyState() {}, $nextTick: (fn) => fn() };
+    let finishBonus;
+    let opened = null;
+    game.runLedKrans = (done) => { finishBonus = done; };
+    game.openQuestion = (question) => { opened = question; };
+    const question = { id: 8 };
+    game.restoreProgressState({ reels: [1, 2, 3], led_krans_pending: true, active_question: { kind: 'theme', question, points: 50 } });
+    assert.equal(opened, null);
+    assert.equal(typeof finishBonus, 'function');
+    finishBonus();
+    assert.equal(opened, question);
 });
