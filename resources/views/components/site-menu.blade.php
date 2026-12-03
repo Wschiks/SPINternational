@@ -74,7 +74,7 @@
             </div>
 
             <section x-show="activePanel === 'rules'" class="flex flex-col gap-3 px-1 py-2 text-sm leading-relaxed text-slate-200">
-                <div class="rounded-xl bg-white/5 p-3"><strong class="text-cyan-200">1. Spin</strong><span class="mt-1 block text-xs text-slate-300">{{ __('Elke draai kost 10 punten. Minstens één rol moet vrij zijn.') }}</span></div>
+                <div class="rounded-xl bg-white/5 p-3"><strong class="text-cyan-200">1. Spin</strong><span class="mt-1 block text-xs text-slate-300">{{ __('Een normale ronde heeft twee betaalde spins van 10 punten; de derde start een nieuwe ronde. Bij twee gelijke krijg je drie gratis spins: het paar blijft staan en alleen de andere rol draait. De bonus stopt bij drie gelijke.') }}</span></div>
                 <div class="rounded-xl bg-white/5 p-3"><strong class="text-fuchsia-200">2. Hold</strong><span class="mt-1 block text-xs text-slate-300">{{ __('Elke HOLD opent een vraag van de gekozen rol. Je hoeft geen drie gelijke symbolen te hebben.') }}</span></div>
                 <div class="rounded-xl bg-white/5 p-3"><strong class="text-amber-200">{{ __('3. Verdien punten') }}</strong><span class="mt-1 block text-xs text-slate-300">{{ __('Een goed antwoord levert 10, 20 of 30 punten op volgens je level; twee gelijke symbolen geven 40 en drie gelijke 50 punten. SKIP en REJECT kosten punten.') }}</span></div>
                 <div class="rounded-xl bg-white/5 p-3"><strong class="text-emerald-200">4. Win</strong><span class="mt-1 block text-xs text-slate-300">{{ __('Vul het badgeboard, activeer thema\'s en voltooi alle thema-opdrachten.') }}</span></div>

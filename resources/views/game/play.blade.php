@@ -134,7 +134,7 @@
                     <template x-for="(reel, i) in reels" :key="'reelbox'+i">
                         <div class="st reel-window"
                              :style="'--x:' + [225, 421, 616][i] + ';--y:1138;--w:170;--h:286'"
-                             :class="{ 'is-spinning': reel.spinning, 'is-held': reel.held, 'reel-match': !spinning && hasReelResult && matchType !== 'none' && reels.filter(other => other.items[1] === reel.items[1]).length > 1 }">
+                             :class="{ 'is-spinning': reel.spinning, 'is-held': reel.held || (!spinning && bonusHeldReels.includes(i + 1)), 'reel-match': !spinning && hasReelResult && matchType !== 'none' && reels.filter(other => other.items[1] === reel.items[1]).length > 1 }">
                             <div class="reel-strip" :style="reelStripStyle(reel)">
                                 <template x-for="(itemId, idx) in reel.items" :key="'item'+idx">
                                     <div class="reel-item">
@@ -168,7 +168,7 @@
                     @endforeach
                     <x-game-button data-tutorial-target="spin" image="spin" label="Spin" cap :x="782" :y="1499" :w="190" :h="127" x-on:click="spin()" x-bind:disabled="!canSpin()" />
 
-                    <div x-show="score < spinCost && !hasQuestion && !spinning && !isWon" x-cloak class="st stage-note" style="--x:150;--y:900;--w:706;--h:500">
+                    <div x-show="score < spinCost && bonusSpinsRemaining === 0 && !hasQuestion && !spinning && !isWon" x-cloak class="st stage-note" style="--x:150;--y:900;--w:706;--h:500">
                         <p class="stage-note-title">{{ __('Geen punten meer!') }}</p>
                         <button type="button" class="stage-note-btn arcade-btn" @click="discardSavedProgress(); location.reload()">{{ __('Start nieuw spel') }}</button>
                     </div>

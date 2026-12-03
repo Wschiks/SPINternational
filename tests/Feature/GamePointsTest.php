@@ -114,6 +114,9 @@ class GamePointsTest extends TestCase
     public function test_the_spin_after_the_second_spin_of_a_round_releases_every_reel(): void
     {
         $session = $this->startGameSession();
+        $this->partialMock(ReelService::class)
+            ->shouldAllowMockingProtectedMethods()
+            ->shouldReceive('randomCategory')->andReturn(1, 2, 3, 4, 5, 6, 7, 8);
 
         $this->postJson("/game/{$session->id}/spin")->assertOk()->assertJsonPath('round_spins', 1);
         $session->update(['held_reels' => [1]]);

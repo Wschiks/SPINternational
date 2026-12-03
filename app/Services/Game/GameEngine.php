@@ -81,11 +81,13 @@ class GameEngine
             throw new RuntimeException(__('Pak eerst je bonus met STOP.'));
         }
 
-        if ($session->current_score < GameCatalog::SPIN_COST) {
-            throw new RuntimeException(__('Niet genoeg punten. Een spin kost :cost punten.', ['cost' => GameCatalog::SPIN_COST]));
-        }
+        if ($session->bonus_spins_remaining <= 0) {
+            if ($session->current_score < GameCatalog::SPIN_COST) {
+                throw new RuntimeException(__('Niet genoeg punten. Een spin kost :cost punten.', ['cost' => GameCatalog::SPIN_COST]));
+            }
 
-        $this->score->award($session, -GameCatalog::SPIN_COST, 'spin_cost', null);
+            $this->score->award($session, -GameCatalog::SPIN_COST, 'spin_cost', null);
+        }
 
         return $this->reels->spin($session);
     }
@@ -326,6 +328,8 @@ class GameEngine
             'match_type' => $session->current_match_type,
             'held_reels' => $session->held_reels ?? [],
             'round_spins' => $session->round_spins,
+            'bonus_spins_remaining' => $session->bonus_spins_remaining,
+            'bonus_held_reels' => $this->reels->bonusHeldReels($session),
             'used_reels' => $session->used_reels ?? [],
             'current_category_id' => $session->current_category_id,
             'current_question_id' => $session->current_question_id,

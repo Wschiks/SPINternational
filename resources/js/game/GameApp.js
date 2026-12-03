@@ -95,6 +95,9 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
         },
 
         get boardMessage() {
+            if (this.bonusSpinsRemaining > 0 && !this.spinning && !this.isWon && !this.hasQuestion && !this.ledActive && !this.themeSpinActive) {
+                return t('Twee gelijke! Nog :count gratis spins voor de derde.', { count: this.bonusSpinsRemaining });
+            }
             return this.reels.every((reel) => reel.held) && !this.isWon && !this.hasQuestion && !this.ledActive && !this.themeSpinActive
                 ? t('Alle rollen vast! Druk op SPIN')
                 : this.message;
@@ -122,6 +125,7 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
             this.score = state.current_score;
             this.scoreHistory = state.score_history ?? [];
             this.spinCost = state.spin_cost;
+            this.applyBonusSpinState(state);
             this.badge = state.badgeboard;
             this.themes = state.themes;
             this.themeCredits = state.theme_credits;

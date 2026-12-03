@@ -7,8 +7,8 @@ use App\Support\GameCatalog;
 use RuntimeException;
 
 /**
- * Spinning, holding and unholding the 3 reels. A round is at most 2 spins, like a
- * fruit machine. Each held reel opens a question for its symbol.
+ * A round has at most 2 paid spins. A double grants 3 free attempts at a triple,
+ * keeping the matching pair in place. Each held reel opens its own question.
  */
 class ReelService
 {
@@ -16,32 +16,43 @@ class ReelService
 
     public function spin(GameSession $session): GameSession
     {
-        $categoryIds = array_keys(GameCatalog::CATEGORIES);
         $held = $session->held_reels ?? [];
         $previous = $session->current_reel_result ?? [null, null, null];
         $roundSpins = $session->round_spins;
+        $bonusSpins = $session->bonus_spins_remaining;
+        $bonusHeld = $this->bonusHeldReels($session);
+        $isBonusSpin = $bonusHeld !== [];
 
-        // A new round (after 2 spins, or with all 3 reels held) re-rolls every reel.
-        if (count($held) === 3 || $roundSpins >= 2) {
+        if ($isBonusSpin) {
+            $held = array_values(array_intersect($held, $bonusHeld));
+            $bonusSpins--;
+        } elseif (count($held) === 3 || $roundSpins >= 2) {
             $held = [];
             $roundSpins = 0;
         }
 
-        // Held reels keep their symbol; only the unheld reels re-roll.
+        $keptReels = $isBonusSpin ? $bonusHeld : $held;
         $reels = [];
         for ($i = 1; $i <= 3; $i++) {
-            $reels[$i - 1] = in_array($i, $held, true)
+            $reels[$i - 1] = in_array($i, $keptReels, true)
                 ? $previous[$i - 1]
-                : $categoryIds[array_rand($categoryIds)];
+                : $this->randomCategory();
         }
 
         $counts = array_count_values($reels);
         $matchType = max($counts) >= 3 ? 'triple' : (max($counts) === 2 ? 'double' : 'none');
 
+        if ($matchType === 'triple') {
+            $bonusSpins = 0;
+        } elseif (! $isBonusSpin) {
+            $bonusSpins = $matchType === 'double' ? 3 : 0;
+        }
+
         $session->update([
             'current_reel_result' => $reels,
             'held_reels' => $held,
             'round_spins' => $roundSpins + 1,
+            'bonus_spins_remaining' => $bonusSpins,
             'used_reels' => [],
             'current_match_type' => $matchType,
             'current_category_id' => null,
@@ -51,6 +62,30 @@ class ReelService
         ]);
 
         return $session;
+    }
+
+    /** @return list<int> One-based positions reserved for the next bonus spin. */
+    public function bonusHeldReels(GameSession $session): array
+    {
+        if ($session->bonus_spins_remaining <= 0) {
+            return [];
+        }
+
+        $reels = $session->current_reel_result ?? [];
+        $counts = array_count_values($reels);
+        $held = [];
+        foreach ($reels as $index => $categoryId) {
+            if ($counts[$categoryId] === 2) {
+                $held[] = $index + 1;
+            }
+        }
+
+        return $held;
+    }
+
+    protected function randomCategory(): int
+    {
+        return array_rand(GameCatalog::CATEGORIES);
     }
 
     public function unhold(GameSession $session, int $reelNumber): GameSession
