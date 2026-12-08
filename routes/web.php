@@ -23,6 +23,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::post('/game/start', [GameController::class, 'start'])->name('game.start');
+    Route::get('/game/history', [GameController::class, 'history'])->name('game.history');
     Route::get('/game/{session}/state', [GameController::class, 'state'])->name('game.state');
     Route::post('/game/{session}/level', [GameController::class, 'setLevel'])->name('game.level');
     Route::post('/game/{session}/spin', [GameController::class, 'spin'])->name('game.spin');

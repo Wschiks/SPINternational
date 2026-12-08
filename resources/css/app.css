@@ -242,6 +242,21 @@
     filter: drop-shadow(0 0 0.9cqw #4ade80);
 }
 
+/* The question's backdrop fades out over the reels, so the machine runs on into its buttons. */
+.question-backdrop {
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.85) 0%, rgb(0 0 0 / 0.85) 70%, rgb(0 0 0 / 0.4) 90%, rgb(0 0 0 / 0) 100%);
+}
+
+/* REJECT and SKIP pulse while a question is open, so players see they can use them. */
+@keyframes game-btn-prompt {
+    0%, 100% { filter: drop-shadow(0 0 0.3cqw #fde047) brightness(1); }
+    50% { filter: drop-shadow(0 0 1.6cqw #fde047) drop-shadow(0 0 0.6cqw #fff) brightness(1.2); }
+}
+
+.game-btn.is-prompting {
+    animation: game-btn-prompt 1.2s ease-in-out infinite;
+}
+
 .led-grid {
     display: grid;
     grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -475,8 +490,12 @@
     object-fit: contain;
 }
 
-.reel-window.is-spinning .reel-item img {
-    filter: blur(2px);
+.reel-window.is-blur-strong .reel-item img {
+    filter: url(#reel-motion-blur);
+}
+
+.reel-window.is-blur-soft .reel-item img {
+    filter: url(#reel-motion-blur-soft);
 }
 
 .game-cabinet {
@@ -627,7 +646,11 @@
         transition: none !important;
     }
 
-    .reel-window.is-spinning .reel-item img {
-        filter: none;
+    .reel-window .reel-item img {
+        filter: none !important;
+    }
+
+    .game-btn.is-prompting {
+        filter: drop-shadow(0 0 1.2cqw #fde047);
     }
 }

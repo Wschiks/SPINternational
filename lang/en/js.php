@@ -36,6 +36,7 @@ return [
     'Startpunten' => 'Starting points',
     'Thema voltooid' => 'Theme completed',
     'Themavraag goed' => 'Theme question correct',
+    'Vandaag' => 'Today',
     'Verticale bonus' => 'Vertical bonus',
     'Voortgang lokaal opgeslagen' => 'Progress saved locally',
     'Vraag afgewezen' => 'Question rejected',

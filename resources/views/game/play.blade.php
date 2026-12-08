@@ -48,6 +48,11 @@
         <div class="game-cabinet game-stage text-white spin-font"
              :class="{ 'game-spinning': spinning, 'game-celebrating': celebration !== null }">
             <img src="{{ asset('images/game/stage/base.png') }}" class="game-stage-base" alt="" draggable="false">
+            {{-- Up-and-down blur for the spinning reels: strong while fast, soft while slowing (app.css) --}}
+            <svg width="0" height="0" class="absolute" aria-hidden="true">
+                <filter id="reel-motion-blur" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="0 7" /></filter>
+                <filter id="reel-motion-blur-soft" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="0 2.5" /></filter>
+            </svg>
 
             <div class="game-confetti-layer" aria-hidden="true">
                 <template x-for="id in [flashId]" :key="id">
@@ -134,7 +139,7 @@
                     <template x-for="(reel, i) in reels" :key="'reelbox'+i">
                         <div class="st reel-window"
                              :style="'--x:' + [225, 421, 616][i] + ';--y:1138;--w:170;--h:286'"
-                             :class="{ 'is-spinning': reel.spinning, 'is-held': reel.held, 'reel-match': !spinning && hasReelResult && matchType !== 'none' && reels.filter(other => other.items[1] === reel.items[1]).length > 1 }">
+                             :class="{ 'is-spinning': reel.spinning, 'is-blur-strong': reel.blur === 'strong', 'is-blur-soft': reel.blur === 'soft', 'is-held': reel.held, 'reel-match': !spinning && hasReelResult && matchType !== 'none' && reels.filter(other => other.items[1] === reel.items[1]).length > 1 }">
                             <div class="reel-strip" :style="reelStripStyle(reel)">
                                 <template x-for="(itemId, idx) in reel.items" :key="'item'+idx">
                                     <div class="reel-item">
@@ -157,8 +162,8 @@
                     <!-- Buttons -->
                     <x-game-button image="level" label="{{ __('Level kiezen') }}" :x="72" :y="1409" :w="114" :h="90" x-on:click="cycleLevel()" x-bind:disabled="!canChangeLevel()" />
                     <x-game-button image="stop" label="Stop" :x="821" :y="1409" :w="114" :h="90" x-on:click="pressStop()" x-bind:disabled="!stopEnabled()" />
-                    <x-game-button image="reject" label="Reject" :x="365" :y="1454" :w="99" :h="63" x-on:click="reject()" x-bind:disabled="!hasQuestion || isThemeQuestion || !!feedback || submitting || questionActionPending" />
-                    <x-game-button image="skip" label="Skip" :x="542" :y="1462" :w="98" :h="54" x-on:click="skip()" x-bind:disabled="!hasQuestion || isThemeQuestion || !!feedback || submitting || questionActionPending" />
+                    <x-game-button image="reject" label="Reject" :x="365" :y="1454" :w="99" :h="63" x-on:click="reject()" x-bind:disabled="!hasQuestion || isThemeQuestion || !!feedback || submitting || questionActionPending" x-bind:class="{ 'is-prompting': hasQuestion && !isThemeQuestion && !feedback }" />
+                    <x-game-button image="skip" label="Skip" :x="542" :y="1462" :w="98" :h="54" x-on:click="skip()" x-bind:disabled="!hasQuestion || isThemeQuestion || !!feedback || submitting || questionActionPending" x-bind:class="{ 'is-prompting': hasQuestion && !isThemeQuestion && !feedback }" />
                     <x-game-button data-tutorial-target="menu" image="menu" label="Menu" cap :x="39" :y="1518" :w="147" :h="109" x-on:click="$dispatch('toggle-site-menu', { sessionId, score, scoreHistory })" />
                     @foreach ([255, 435, 615] as $reelIndex => $x)
                         <x-game-button data-tutorial-target="hold" image="hold" label="Hold {{ $reelIndex + 1 }}" cap :x="$x" :y="1525" :w="144" :h="97"
@@ -174,16 +179,10 @@
                     </div>
 
                     <!-- QUESTION MODAL -->
-                    <div x-show="question" x-cloak class="st z-30 flex items-center justify-center bg-black/85 p-4" style="--x:14;--y:15;--w:971;--h:1398">
+                    <div x-show="question" x-cloak class="st question-backdrop z-30 flex items-center justify-center p-4" style="--x:14;--y:15;--w:971;--h:1398">
                         <section role="dialog" aria-modal="true" aria-labelledby="question-title"
                                  class="flex max-h-full w-full flex-col overflow-hidden rounded-xl border-2 border-fuchsia-600 bg-[#1a1a2e] text-xs shadow-[0_24px_80px_rgba(0,0,0,0.75),0_0_28px_rgba(192,38,211,0.22)]">
                             <div class="min-h-0 overflow-y-auto p-5">
-                                <div class="text-yellow-300 mb-2" x-show="isThemeQuestion">🎯 {{ __('THEMAVRAAG') }} <span x-text="themeSlot"></span>/3</div>
-                                <div class="text-cyan-300 mb-1" x-text="question?.category_name ?? question?.theme_name"></div>
-                                <div class="mb-3 flex flex-wrap justify-between gap-2 text-xs">
-                                    <span class="text-green-300" x-show="!feedback">{{ __('Goed antwoord:') }} <strong x-text="'+' + questionPoints + ' ' + @js(__('punten'))"></strong></span>
-                                    <span class="text-cyan-200">{{ __('Jouw punten:') }} <strong x-text="score"></strong></span>
-                                </div>
                                 <h2 id="question-title" class="mb-4 text-base font-black leading-relaxed text-white" x-text="question?.text"></h2>
 
                             <template x-if="hasQuestionImage()">
@@ -383,17 +382,6 @@
                             </template>
                             </div>
 
-                            <div x-show="!feedback && !isThemeQuestion" class="flex items-center gap-2 border-t border-white/10 bg-black/20 px-5 py-3">
-                                <p class="mr-auto text-[10px] leading-relaxed text-slate-400">{{ __('Wil je deze vraag niet beantwoorden?') }}</p>
-                                <button type="button" class="arcade-btn min-h-11 rounded-lg bg-orange-600 px-4 py-2 text-[10px] font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
-                                        @click="reject()" :disabled="submitting || questionActionPending">
-                                    REJECT <span class="block text-[9px] font-medium text-orange-100">{{ __('-10 punten') }}</span>
-                                </button>
-                                <button type="button" class="arcade-btn min-h-11 rounded-lg bg-sky-600 px-4 py-2 text-[10px] font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
-                                        @click="skip()" :disabled="submitting || questionActionPending">
-                                    SKIP <span class="block text-[9px] font-medium text-sky-100">{{ __('-20 punten') }}</span>
-                                </button>
-                            </div>
                         </section>
                     </div>
 

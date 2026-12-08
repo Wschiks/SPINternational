@@ -7,8 +7,8 @@ use App\Support\GameCatalog;
 use RuntimeException;
 
 /**
- * Spinning, holding and unholding the 3 reels. A round is at most 2 spins, like a
- * fruit machine. Each held reel opens a question for its symbol.
+ * Spinning, holding and unholding the 3 reels. Each held reel opens a question for
+ * its symbol and stays held on later spins until it is unheld.
  */
 class ReelService
 {
@@ -21,8 +21,8 @@ class ReelService
         $previous = $session->current_reel_result ?? [null, null, null];
         $roundSpins = $session->round_spins;
 
-        // A new round (after 2 spins, or with all 3 reels held) re-rolls every reel.
-        if (count($held) === 3 || $roundSpins >= 2) {
+        // With all 3 reels held nothing could spin, so every reel re-rolls.
+        if (count($held) === 3) {
             $held = [];
             $roundSpins = 0;
         }

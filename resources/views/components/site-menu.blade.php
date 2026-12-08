@@ -1,5 +1,6 @@
 <div class="fixed left-3 top-3 z-50 sm:left-5 sm:top-5"
      x-data="siteMenu"
+     @auth data-history-url="{{ route('game.history') }}" @endauth
      @keydown.escape.window="menuOpen && closeMenu()"
      @toggle-site-menu.window="toggleMenu($event.detail)"
      @game-state-updated.window="updateGameState($event.detail)">
@@ -102,16 +103,32 @@
                     <span class="text-xs font-bold uppercase tracking-wider text-amber-100">{{ __('Huidige score') }}</span>
                     <strong class="text-xl text-white" x-text="currentScore"></strong>
                 </div>
-                <p x-show="!sessionId" class="rounded-xl bg-white/5 p-4 text-xs leading-relaxed text-slate-300">{{ __('Start een spel om de scorehistorie van je huidige ronde te zien.') }}</p>
-                <p x-show="sessionId && scoreHistory.length === 0" class="rounded-xl bg-white/5 p-4 text-xs text-slate-300">{{ __('Er zijn nog geen scoremutaties.') }}</p>
-                <ol x-show="scoreHistory.length > 0" class="flex flex-col gap-2">
-                    <template x-for="event in scoreHistory" :key="event.id">
-                        <li class="grid grid-cols-[1fr_auto] items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
-                            <span class="min-w-0"><span class="block truncate text-xs font-bold text-white" x-text="historyLabel(event.event_type)"></span><time class="block text-[10px] text-slate-400" x-text="formatEventTime(event.timestamp)"></time></span>
-                            <span class="text-right"><strong class="block text-sm" :class="event.points_delta >= 0 ? 'text-emerald-300' : 'text-orange-300'" x-text="`${event.points_delta > 0 ? '+' : ''}${event.points_delta}`"></strong><span class="block text-[10px] text-slate-400" x-text="event.cumulative_score + ' ' + @js(__('totaal'))"></span></span>
-                        </li>
+                @auth
+                    <div class="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/5 p-1" role="group" aria-label="{{ __('Periode') }}">
+                        @foreach (['today' => __('Vandaag'), 'all' => __('Alles')] as $historyFilter => $historyFilterLabel)
+                            <button type="button" @click="historyFilter = '{{ $historyFilter }}'" :aria-pressed="(historyFilter === '{{ $historyFilter }}').toString()"
+                                    class="rounded-lg px-3 py-2 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-amber-300"
+                                    :class="historyFilter === '{{ $historyFilter }}' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-white/10'">{{ $historyFilterLabel }}</button>
+                        @endforeach
+                    </div>
+                    <p x-show="historyLoading && historyEvents.length === 0" class="rounded-xl bg-white/5 p-4 text-xs text-slate-300">{{ __('Laden…') }}</p>
+                    <p x-show="!historyLoading && historyGroups.length === 0" class="rounded-xl bg-white/5 p-4 text-xs text-slate-300">{{ __('Er zijn nog geen scoremutaties.') }}</p>
+                    <template x-for="group in historyGroups" :key="group.key">
+                        <div class="flex flex-col gap-2">
+                            <h3 class="px-1 pt-1 text-[10px] font-black uppercase tracking-[0.2em] text-amber-200" x-text="group.label"></h3>
+                            <ol class="flex flex-col gap-2">
+                                <template x-for="event in group.events" :key="event.id">
+                                    <li class="grid grid-cols-[1fr_auto] items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
+                                        <span class="min-w-0"><span class="block truncate text-xs font-bold text-white" x-text="historyLabel(event.event_type)"></span><time class="block text-[10px] text-slate-400" x-text="formatEventTime(event.timestamp)"></time></span>
+                                        <span class="text-right"><strong class="block text-sm" :class="event.points_delta >= 0 ? 'text-emerald-300' : 'text-orange-300'" x-text="`${event.points_delta > 0 ? '+' : ''}${event.points_delta}`"></strong><span class="block text-[10px] text-slate-400" x-text="event.cumulative_score + ' ' + @js(__('totaal'))"></span></span>
+                                    </li>
+                                </template>
+                            </ol>
+                        </div>
                     </template>
-                </ol>
+                @else
+                    <p class="rounded-xl bg-white/5 p-4 text-xs leading-relaxed text-slate-300">{{ __('Log in om je scorehistorie te zien.') }}</p>
+                @endauth
             </section>
 
             <section x-show="activePanel === 'settings'" class="flex flex-col gap-2 px-1 py-2">

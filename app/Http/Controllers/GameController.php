@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GameSession;
+use App\Models\ScoreEvent;
 use App\Services\Game\GameEngine;
 use App\Support\GameCatalog;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +34,27 @@ class GameController extends Controller
         $session = DB::transaction(fn (): GameSession => $this->engine->start($request->user(), $data['level']));
 
         return response()->json($this->engine->state($session));
+    }
+
+    /**
+     * The player's latest score changes over all their games, for the menu's score history.
+     */
+    public function history(Request $request): JsonResponse
+    {
+        $events = ScoreEvent::query()
+            ->whereIn('session_id', $request->user()->gameSessions()->select('id'))
+            ->latest('id')
+            ->limit(200)
+            ->get(['id', 'event_type', 'points_delta', 'cumulative_score', 'timestamp'])
+            ->map(fn (ScoreEvent $event): array => [
+                'id' => $event->id,
+                'event_type' => $event->event_type,
+                'points_delta' => $event->points_delta,
+                'cumulative_score' => $event->cumulative_score,
+                'timestamp' => $event->timestamp->toIso8601String(),
+            ]);
+
+        return response()->json(['events' => $events]);
     }
 
     public function state(GameSession $session)

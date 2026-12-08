@@ -5,9 +5,9 @@ export function reelsMixin() {
         // Each reel shows three icons (items[1] is the one on the line); `offset`
         // counts items and is what the strip animates. Starts as in the design.
         reels: [
-            { items: [1, 3, 2], offset: 1, transitionMs: 0, spinning: false, held: false, used: false },
-            { items: [6, 2, 12], offset: 1, transitionMs: 0, spinning: false, held: false, used: false },
-            { items: [5, 4, 1], offset: 1, transitionMs: 0, spinning: false, held: false, used: false },
+            { items: [1, 3, 2], offset: 1, transitionMs: 0, spinning: false, blur: null, held: false, used: false },
+            { items: [6, 2, 12], offset: 1, transitionMs: 0, spinning: false, blur: null, held: false, used: false },
+            { items: [5, 4, 1], offset: 1, transitionMs: 0, spinning: false, blur: null, held: false, used: false },
         ],
         hasReelResult: false,
         heldReelIndex: null,
@@ -44,7 +44,7 @@ export function reelsMixin() {
             }
             const durations = this.reducedMotion ? [0, 0, 0] : [1300, 1650, 2000];
 
-            // The server releases every reel when a new round starts, so those spin too.
+            // The server releases every reel when all 3 were held, so those spin too.
             const heldReels = new Set(data.held_reels ?? []);
             this.reels.forEach((reel, i) => {
                 reel.held = heldReels.has(i + 1);
@@ -63,6 +63,7 @@ export function reelsMixin() {
                 reel.offset = 1;
                 reel.transitionMs = 0;
                 reel.spinning = true;
+                reel.blur = 'strong';
             });
 
             await this.$nextTick();
@@ -74,11 +75,17 @@ export function reelsMixin() {
                     reel.offset = reel.items.length - 2;
                 });
 
+                // The strip eases out, so the blur lightens and then goes while the
+                // reel slows down — the symbols are readable before it stops.
+                setTimeout(() => { reel.blur = 'soft'; }, durations[i] * 0.25);
+                setTimeout(() => { reel.blur = null; }, durations[i] * 0.45);
+
                 setTimeout(() => {
                     reel.spinning = false;
                     reel.transitionMs = 0;
                     reel.items = landed[i];
                     reel.offset = 1;
+                    this.playSound?.('stop');
                 }, durations[i] + 40);
             });
 

@@ -111,19 +111,19 @@ class GamePointsTest extends TestCase
         $this->assertDatabaseHas('game_sessions', ['id' => $session->id, 'current_question_id' => $question->id]);
     }
 
-    public function test_the_spin_after_the_second_spin_of_a_round_releases_every_reel(): void
+    public function test_a_held_reel_stays_held_on_every_next_spin(): void
     {
         $session = $this->startGameSession();
 
-        $this->postJson("/game/{$session->id}/spin")->assertOk()->assertJsonPath('round_spins', 1);
+        $this->postJson("/game/{$session->id}/spin")->assertOk();
         $session->update(['held_reels' => [1]]);
-        $this->postJson("/game/{$session->id}/spin")->assertOk()
-            ->assertJsonPath('round_spins', 2)
-            ->assertJsonPath('held_reels', [1]);
+        $symbol = $session->refresh()->current_reel_result[0];
 
-        $this->postJson("/game/{$session->id}/spin")->assertOk()
-            ->assertJsonPath('round_spins', 1)
-            ->assertJsonPath('held_reels', []);
+        foreach (range(1, 3) as $spin) {
+            $this->postJson("/game/{$session->id}/spin")->assertOk()
+                ->assertJsonPath('held_reels', [1])
+                ->assertJsonPath('reels.0', $symbol);
+        }
     }
 
     public function test_spin_with_all_reels_held_releases_them(): void

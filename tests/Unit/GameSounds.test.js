@@ -97,7 +97,7 @@ function audioEnvironment(context, savedSetting = null) {
     return { game, instances, listeners, settings, events, document, downloads, encodedSound, decodedSound };
 }
 
-for (const kind of ['spin', 'pair', 'correct', 'bonus', 'win']) {
+for (const kind of ['spin', 'stop', 'pair', 'correct', 'bonus', 'win']) {
     test(`${kind} produces short, varied audio without clipped samples or clicks at its edges`, () => {
         const samples = createEffectSamples(kind, 48000, seededRandom(1));
         const alternative = createEffectSamples(kind, 48000, seededRandom(9999));

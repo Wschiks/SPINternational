@@ -32,6 +32,9 @@ export function createSiteMenu() {
         sessionId: null,
         currentScore: null,
         scoreHistory: [],
+        historyFilter: 'today',
+        historyEvents: [],
+        historyLoading: false,
         soundEnabled: readSetting(SETTINGS.soundEnabled),
         animationsEnabled: readSetting(SETTINGS.animationsEnabled),
         buttonHintsEnabled: readSetting(SETTINGS.buttonHintsEnabled),
@@ -67,6 +70,7 @@ export function createSiteMenu() {
 
         showPanel(panel) {
             this.activePanel = panel;
+            if (panel === 'history') this.loadHistory();
             this.$nextTick(() => this.$refs.panelHeading?.focus());
         },
 
@@ -82,6 +86,54 @@ export function createSiteMenu() {
             if (Array.isArray(gameState.scoreHistory)) {
                 this.scoreHistory = gameState.scoreHistory;
             }
+
+            if (this.menuOpen && this.activePanel === 'history') {
+                this.loadHistory();
+            }
+        },
+
+        // Every game of the logged-in player; the URL is only on the page when logged in.
+        async loadHistory() {
+            const url = this.$root.dataset.historyUrl;
+            if (!url || this.historyLoading) return;
+
+            this.historyLoading = true;
+            try {
+                const response = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (response.ok) this.historyEvents = (await response.json()).events;
+            } catch {
+                // The list keeps what it had; opening the panel again retries.
+            } finally {
+                this.historyLoading = false;
+            }
+        },
+
+        // The events of the chosen period ('today' or 'all'), grouped per day, newest first.
+        get historyGroups() {
+            const dayKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+            const todayKey = dayKey(new Date());
+            const groups = [];
+
+            for (const event of this.historyEvents) {
+                const date = new Date(event.timestamp);
+                const key = dayKey(date);
+                if (this.historyFilter === 'today' && key !== todayKey) continue;
+
+                if (groups.at(-1)?.key !== key) {
+                    groups.push({ key, label: key === todayKey ? t('Vandaag') : this.formatEventDay(date), events: [] });
+                }
+                groups.at(-1).events.push(event);
+            }
+
+            return groups;
+        },
+
+        formatEventDay(date) {
+            return new Intl.DateTimeFormat(globalThis.document?.documentElement.lang === 'en' ? 'en-GB' : 'nl-NL', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+            }).format(date);
         },
 
         startTutorial() {
