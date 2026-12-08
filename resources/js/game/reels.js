@@ -141,7 +141,8 @@ export function reelsMixin() {
             try {
                 const data = await this.api('POST', `/game/${this.sessionId}/hold`, { reel: i + 1 });
                 this.applyState(data.state);
-                this.reels[i].held = true;
+                // Every reel with the same symbol is held along with this one.
+                this.syncReelHolds(data.state, { used: false });
 
                 if (data.question) {
                     this.heldReelIndex = i;
@@ -167,6 +168,15 @@ export function reelsMixin() {
             } finally {
                 this.reelActionPending = false;
             }
+        },
+
+        syncReelHolds(state, { used = true } = {}) {
+            const held = new Set(state?.held_reels ?? []);
+            const usedReels = new Set(state?.used_reels ?? []);
+            this.reels.forEach((reel, index) => {
+                reel.held = held.has(index + 1);
+                if (used) reel.used = usedReels.has(index + 1);
+            });
         },
 
         toggleHold(i) {

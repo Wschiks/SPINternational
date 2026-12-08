@@ -24,7 +24,7 @@ test('spinning requires enough points, even with every reel held', () => {
 test('a reel cannot be held again after its question, even when answered wrong', () => {
     const game = { ...playableReels(), ...questionMixin(), hasReelResult: true, runLedKrans: () => {} };
     game.heldReelIndex = 0;
-    game.closeQuestionAndFollowUp({ correct: false });
+    game.closeQuestionAndFollowUp({ correct: false, state: { held_reels: [], used_reels: [1] } });
 
     assert.equal(game.reels[0].held, false);
     assert.equal(game.canHold(0), false);
@@ -56,15 +56,16 @@ test('holding a reel locks it and only opens a question when the server sends on
     let openedQuestion = null;
     game.openQuestion = (question) => { openedQuestion = question; };
 
-    game.api = async () => ({ question: null, state: {} });
+    game.api = async () => ({ question: null, state: { held_reels: [1] } });
     await game.hold(0);
     assert.equal(game.reels[0].held, true);
     assert.equal(openedQuestion, null);
 
-    game.api = async () => ({ question: { id: 9 }, points: 50, state: {} });
+    game.api = async () => ({ question: { id: 9 }, points: 50, state: { held_reels: [1, 2, 3] } });
     await game.hold(1);
     assert.deepEqual(openedQuestion, { id: 9 });
     assert.equal(game.heldReelIndex, 1);
+    assert.ok(game.reels.every((reel) => reel.held), 'reels with the same symbol are held together');
 });
 
 test('the charged balance appears before the reels finish animating', async (context) => {

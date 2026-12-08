@@ -185,10 +185,20 @@ class ReelService
             throw new RuntimeException(__('Deze rol heb je deze spin al gebruikt.'));
         }
 
-        $held = [...($session->held_reels ?? []), $reelNumber];
-        $session->update(['held_reels' => $held]);
-
         $categoryId = $reels[$reelNumber - 1];
+
+        // Every free reel with the same symbol is held with it, for one question.
+        $group = array_values(array_filter(
+            [1, 2, 3],
+            fn (int $reel): bool => $reels[$reel - 1] === $categoryId
+                && ! in_array($reel, $session->held_reels ?? [], true)
+                && ! in_array($reel, $session->used_reels ?? [], true),
+        ));
+        $session->update([
+            'held_reels' => array_values(array_unique([...($session->held_reels ?? []), ...$group])),
+            'used_reels' => array_values(array_unique([...($session->used_reels ?? []), ...$group])),
+        ]);
+
         $matchCount = array_count_values($reels)[$categoryId];
         $points = $this->pointsForMatch($matchCount, $session->level_selected);
 
@@ -206,6 +216,36 @@ class ReelService
             'points' => $points,
             'match_type' => $session->current_match_type,
         ];
+    }
+
+    /**
+     * Releases the reels held for the current question. REJECT also frees
+     * them to be held again this spin; a wrong answer keeps them used.
+     */
+    public function releaseCurrentReels(GameSession $session, bool $canHoldAgain = false): void
+    {
+        $group = $this->currentReelGroup($session);
+
+        $session->update([
+            'held_reels' => array_values(array_diff($session->held_reels ?? [], $group)),
+            'used_reels' => $canHoldAgain ? array_values(array_diff($session->used_reels ?? [], $group)) : ($session->used_reels ?? []),
+        ]);
+    }
+
+    /**
+     * The reels held together for the current question: the ones showing its
+     * symbol that were taken this spin (reels held in earlier spins stay out).
+     *
+     * @return list<int>
+     */
+    private function currentReelGroup(GameSession $session): array
+    {
+        $reels = $session->current_reel_result ?? [];
+
+        return array_values(array_filter(
+            $session->used_reels ?? [],
+            fn (int $reel): bool => ($reels[$reel - 1] ?? null) === $session->current_category_id,
+        ));
     }
 
     /** Marks a held reel as permanently locked after a correct answer. */

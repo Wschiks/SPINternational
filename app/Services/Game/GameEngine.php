@@ -189,11 +189,15 @@ class GameEngine
             $this->score->award($session, $points, 'question_correct', $question->id);
             $result['points_awarded'] = $points;
 
-            $result['badgeboard_update'] = $this->badgeboard->activateIcon($session, $question->category_id);
-            $result['vertical_bonus'] = $this->badgeboard->checkVerticalBonus($session, $question->category_id);
-            $completedRow = $this->badgeboard->checkHorizontalBonus($session, $question->category_id);
-            if ($completedRow) {
-                $result['horizontal_bonus'] = $this->themes->startRowTheme($session, $completedRow['row']);
+            // A badgeboard icon only lights up for three of a kind.
+            $matchCount = array_count_values($session->current_reel_result ?? [])[$question->category_id] ?? 0;
+            if ($matchCount >= 3) {
+                $result['badgeboard_update'] = $this->badgeboard->activateIcon($session, $question->category_id);
+                $result['vertical_bonus'] = $this->badgeboard->checkVerticalBonus($session, $question->category_id);
+                $completedRow = $this->badgeboard->checkHorizontalBonus($session, $question->category_id);
+                if ($completedRow) {
+                    $result['horizontal_bonus'] = $this->themes->startRowTheme($session, $completedRow['row']);
+                }
             }
 
             $session->update(['led_krans_pending' => true]);
@@ -204,8 +208,8 @@ class GameEngine
             $this->reels->lockCurrentReel($session);
             $session->increment('round_correct_answers');
         } else {
-            // A wrong answer releases the reel, so it spins again next time.
-            $this->reels->unhold($session, $session->current_reel_index);
+            // A wrong answer releases the reels, so they spin again next time.
+            $this->reels->releaseCurrentReels($session);
         }
 
         // Right or wrong, this reel can't be held again until the next spin.
@@ -261,7 +265,7 @@ class GameEngine
 
         // Rejecting only cancels this attempt — the reel stays unheld and
         // available, along with the rest of this spin's other reels.
-        $this->reels->unhold($session, $session->current_reel_index);
+        $this->reels->releaseCurrentReels($session, canHoldAgain: true);
         $session->update([
             'current_category_id' => null,
             'current_question_id' => null,

@@ -171,7 +171,7 @@ export function questionMixin() {
                 this.question = null;
                 this.draft = null;
                 this.resetPairInteraction();
-                if (this.heldReelIndex !== null) this.reels[this.heldReelIndex].held = false;
+                if (this.heldReelIndex !== null) this.syncReelHolds(data.state);
                 this.heldReelIndex = null;
                 this.lastPointsLabel = String(data.penalty);
                 this.message = t('Vraag afgewezen: :points punten', { points: data.penalty });
@@ -186,10 +186,9 @@ export function questionMixin() {
         closeQuestionAndFollowUp(data) {
             this.destroyQuestionMedia();
             if (!this.isThemeQuestion && this.heldReelIndex !== null) {
-                // Right or wrong, this reel can't be held again until the next spin.
-                this.reels[this.heldReelIndex].used = true;
-                // A correct answer keeps the reel held; a wrong one releases it.
-                this.reels[this.heldReelIndex].held = !!data.correct;
+                // Right or wrong, these reels can't be held again until the next spin.
+                // A correct answer keeps them held; a wrong one releases them.
+                this.syncReelHolds(data.state);
             }
             if (this.isThemeQuestion) this.endThemeRound();
             this.heldReelIndex = null;

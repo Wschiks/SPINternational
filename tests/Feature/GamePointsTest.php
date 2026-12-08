@@ -94,10 +94,10 @@ class GamePointsTest extends TestCase
         $this->assertDatabaseMissing('score_events', ['event_type' => 'spin_cost']);
     }
 
-    #[TestWith([[7, 2, 3], 10])]
-    #[TestWith([[7, 7, 3], 40])]
-    #[TestWith([[7, 7, 7], 50])]
-    public function test_each_hold_opens_its_category_question(array $reels, int $points): void
+    #[TestWith([[7, 2, 3], 10, [1]])]
+    #[TestWith([[7, 3, 7], 40, [1, 3]])]
+    #[TestWith([[7, 7, 7], 50, [1, 2, 3]])]
+    public function test_each_hold_opens_its_category_question_and_holds_every_reel_with_that_symbol(array $reels, int $points, array $held): void
     {
         $session = $this->startGameSession();
         $question = QuestionFactory::new()->create();
@@ -106,7 +106,7 @@ class GamePointsTest extends TestCase
         $this->postJson("/game/{$session->id}/hold", ['reel' => 1])->assertOk()
             ->assertJsonPath('question.id', $question->id)
             ->assertJsonPath('points', $points)
-            ->assertJsonPath('state.held_reels', [1])
+            ->assertJsonPath('state.held_reels', $held)
             ->assertJsonPath('state.active_question.question.id', $question->id);
         $this->assertDatabaseHas('game_sessions', ['id' => $session->id, 'current_question_id' => $question->id]);
     }
@@ -195,6 +195,39 @@ class GamePointsTest extends TestCase
 
         $this->assertDatabaseHas('game_sessions', ['id' => $session->id, 'current_score' => 100]);
         $this->assertDatabaseMissing('score_events', ['event_type' => 'question_correct']);
+    }
+
+    public function test_a_wrong_answer_releases_the_whole_pair_and_reject_frees_it_again(): void
+    {
+        $session = $this->startGameSession();
+        $question = QuestionFactory::new()->create();
+        $session->update(['current_reel_result' => [7, 3, 7]]);
+
+        $this->postJson("/game/{$session->id}/hold", ['reel' => 3])->assertOk()->assertJsonPath('state.held_reels', [1, 3]);
+        $this->postJson("/game/{$session->id}/reject")->assertOk()
+            ->assertJsonPath('state.held_reels', [])
+            ->assertJsonPath('state.used_reels', []);
+
+        $this->postJson("/game/{$session->id}/hold", ['reel' => 1])->assertOk();
+        $this->postJson("/game/{$session->id}/answer", ['question_id' => $question->id, 'answer' => 'b'])->assertOk()
+            ->assertJsonPath('state.held_reels', [])
+            ->assertJsonPath('state.used_reels', [1, 3]);
+    }
+
+    #[TestWith([[7, 2, 3], false])]
+    #[TestWith([[7, 7, 3], false])]
+    #[TestWith([[7, 7, 7], true])]
+    public function test_a_badgeboard_icon_only_lights_up_for_three_of_a_kind(array $reels, bool $lightsUp): void
+    {
+        $session = $this->startGameSession();
+        $question = QuestionFactory::new()->create();
+        $session->update(['current_reel_result' => $reels]);
+        $this->postJson("/game/{$session->id}/hold", ['reel' => 1])->assertOk();
+
+        $this->postJson("/game/{$session->id}/answer", ['question_id' => $question->id, 'answer' => $question->correct_answer])->assertOk()
+            ->assertJsonPath('correct', true)
+            ->assertJsonPath('badgeboard_update.category_id', $lightsUp ? 7 : null)
+            ->assertJsonPath('state.badgeboard.icon_states.4.4', $lightsUp ? 1 : 0); // Nederland: category 7, row 4, col 4
     }
 
     public function test_active_question_can_be_restored_from_game_state(): void
