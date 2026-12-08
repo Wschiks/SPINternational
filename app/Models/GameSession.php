@@ -24,6 +24,7 @@ class GameSession extends Model
             'completed_at' => 'datetime',
             'blitz_deadline_ms' => 'integer',
             'bonus_spins_remaining' => 'integer',
+            'round_correct_answers' => 'integer',
             'is_won' => 'boolean',
             'theme_duurzaamheid_active' => 'boolean',
             'theme_ict_active' => 'boolean',

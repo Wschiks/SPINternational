@@ -111,19 +111,24 @@ class GamePointsTest extends TestCase
         $this->assertDatabaseHas('game_sessions', ['id' => $session->id, 'current_question_id' => $question->id]);
     }
 
-    public function test_a_held_reel_stays_held_on_every_next_spin(): void
+    public function test_a_held_reel_stays_for_the_round_and_the_spin_after_it_resets(): void
     {
         $session = $this->startGameSession();
-        $session->update(['current_reel_result' => [1, 2, 3], 'held_reels' => [1]]);
         $this->partialMock(ReelService::class)
             ->shouldAllowMockingProtectedMethods()
-            ->shouldReceive('randomCategory')->times(6)->andReturn(4, 5, 6, 8, 9, 10);
+            ->shouldReceive('randomCategory')->times(8)->andReturn(1, 2, 3, 4, 5, 6, 8, 9);
 
-        foreach ([[1, 4, 5], [1, 6, 8], [1, 9, 10]] as $reels) {
-            $this->postJson("/game/{$session->id}/spin")->assertOk()
-                ->assertJsonPath('held_reels', [1])
-                ->assertJsonPath('reels', $reels);
-        }
+        $this->postJson("/game/{$session->id}/spin")->assertOk()->assertJsonPath('reels', [1, 2, 3]);
+        $session->update(['held_reels' => [1]]);
+
+        $this->postJson("/game/{$session->id}/spin")->assertOk()
+            ->assertJsonPath('reels', [1, 4, 5])
+            ->assertJsonPath('held_reels', [1]);
+
+        $this->postJson("/game/{$session->id}/spin")->assertOk()
+            ->assertJsonPath('reels', [6, 8, 9])
+            ->assertJsonPath('held_reels', [])
+            ->assertJsonPath('round_spins', 1);
     }
 
     public function test_spin_with_all_reels_held_releases_them(): void

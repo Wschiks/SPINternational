@@ -44,6 +44,7 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
         level: 1,
         score: 0,
         spinCost: pointRules.spinCost,
+        matchPoints: null,
         scoreChange: null,
         scoreHistory: [],
         lastPointsLabel: '0',
@@ -125,6 +126,7 @@ export function createGameApp(categories, themes, ledKrans, assetPaths, pointRul
             this.score = state.current_score;
             this.scoreHistory = state.score_history ?? [];
             this.spinCost = state.spin_cost;
+            this.matchPoints = state.question_points ?? null;
             this.applyBonusSpinState(state);
             this.badge = state.badgeboard;
             this.themes = state.themes;

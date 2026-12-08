@@ -145,8 +145,8 @@ export function questionMixin() {
                 const data = await this.api('POST', `/game/${this.sessionId}/skip`, {});
                 this.applyState(data.state);
                 this.openQuestion(data.question, false, null, data.points);
-                this.lastPointsLabel = '-20';
-                this.message = t('Vraag overgeslagen: -20 punten');
+                this.lastPointsLabel = String(data.penalty);
+                this.message = t('Vraag overgeslagen: :points punten', { points: data.penalty });
             } catch (error) {
                 this.message = error.message || t('De vraag overslaan is niet gelukt.');
             } finally {
@@ -173,8 +173,8 @@ export function questionMixin() {
                 this.resetPairInteraction();
                 if (this.heldReelIndex !== null) this.reels[this.heldReelIndex].held = false;
                 this.heldReelIndex = null;
-                this.lastPointsLabel = '-10';
-                this.message = t('Vraag afgewezen: -10 punten');
+                this.lastPointsLabel = String(data.penalty);
+                this.message = t('Vraag afgewezen: :points punten', { points: data.penalty });
             } catch (error) {
                 this.message = error.message || t('De vraag afwijzen is niet gelukt.');
             } finally {

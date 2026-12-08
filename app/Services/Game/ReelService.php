@@ -7,9 +7,11 @@ use App\Support\GameCatalog;
 use RuntimeException;
 
 /**
- * Spinning, holding and unholding the 3 reels. Each held reel opens a question for
- * its symbol and stays held on later spins until it is unheld. A double grants 3
- * free attempts at a triple, keeping the matching pair in place.
+ * Spinning, holding and unholding the 3 reels. A round is a few spins (see
+ * config/spin.php): held reels stay in place for the rest of the round, and the
+ * first spin after it resets every reel. A pair grants free attempts at a triple,
+ * keeping the pair in place, and the round ends after them. The assist gives the
+ * open reel a bigger chance to complete a pair that is in place.
  */
 class ReelService
 {
@@ -20,27 +22,34 @@ class ReelService
         $held = $session->held_reels ?? [];
         $previous = $session->current_reel_result ?? [null, null, null];
         $roundSpins = $session->round_spins;
+        $roundCorrectAnswers = $session->round_correct_answers;
         $bonusSpins = $session->bonus_spins_remaining;
         $bonusHeld = $this->bonusHeldReels($session);
         $isBonusSpin = $bonusHeld !== [];
 
         // A bonus spin re-rolls the odd reel for a shot at a triple, so only the
-        // pair stays held. Otherwise held reels stay, unless all 3 are held.
+        // pair stays held. After a full round (or with all 3 held) everything resets.
         if ($isBonusSpin) {
             $held = array_values(array_intersect($held, $bonusHeld));
             $bonusSpins--;
-        } elseif (count($held) === 3) {
+        } elseif (count($held) === 3 || $roundSpins >= config('spin.spins_per_round')) {
             $held = [];
             $roundSpins = 0;
+            $roundCorrectAnswers = 0;
         }
 
         // Held reels and a bonus pair keep their symbol; the other reels re-roll.
-        $keptReels = [...$held, ...$bonusHeld];
+        $keptReels = array_values(array_unique([...$held, ...$bonusHeld]));
+        $assistSymbol = $this->pairSymbol($previous, $keptReels);
+        $assistChance = $this->assistChance($roundCorrectAnswers);
+
         $reels = [];
         for ($i = 1; $i <= 3; $i++) {
-            $reels[$i - 1] = in_array($i, $keptReels, true)
-                ? $previous[$i - 1]
-                : $this->randomCategory();
+            $reels[$i - 1] = match (true) {
+                in_array($i, $keptReels, true) => $previous[$i - 1],
+                $assistSymbol !== null && $this->assistHits($assistChance) => $assistSymbol,
+                default => $this->randomCategory(),
+            };
         }
 
         $counts = array_count_values($reels);
@@ -49,13 +58,21 @@ class ReelService
         if ($matchType === 'triple') {
             $bonusSpins = 0;
         } elseif (! $isBonusSpin) {
-            $bonusSpins = $matchType === 'double' ? 3 : 0;
+            $bonusSpins = $matchType === 'double' ? config('spin.free_spins_after_pair') : 0;
+        }
+
+        $roundSpins++;
+
+        // The round ends after the free spins: the next spin starts a new one.
+        if ($isBonusSpin && $bonusSpins === 0) {
+            $roundSpins = max($roundSpins, config('spin.spins_per_round'));
         }
 
         $session->update([
             'current_reel_result' => $reels,
             'held_reels' => $held,
-            'round_spins' => $roundSpins + 1,
+            'round_spins' => $roundSpins,
+            'round_correct_answers' => $roundCorrectAnswers,
             'bonus_spins_remaining' => $bonusSpins,
             'used_reels' => [],
             'current_match_type' => $matchType,
@@ -66,6 +83,55 @@ class ReelService
         ]);
 
         return $session;
+    }
+
+    /**
+     * The chance (0-100) that the assist completes a pair that is in place,
+     * from the assist settings in config/spin.php.
+     */
+    public function assistChance(int $roundCorrectAnswers): int
+    {
+        $general = config('spin.assist.general');
+        if ($general !== null && $general !== '') {
+            return $this->stepsToPercent((int) $general);
+        }
+
+        $advanced = config('spin.assist.advanced');
+        $chance = $this->stepsToPercent($advanced['base'])
+            + $this->stepsToPercent($advanced['per_correct_answer']) * $roundCorrectAnswers;
+
+        return min($chance, $this->stepsToPercent($advanced['max']));
+    }
+
+    /** Settings use steps of 5%: 0 = 0%, 20 = 100%. */
+    private function stepsToPercent(int $steps): int
+    {
+        return max(0, min(20, $steps)) * 5;
+    }
+
+    /**
+     * The symbol two of the kept reels share, or null when they don't form a pair.
+     *
+     * @param  array<int, int|null>  $reels
+     * @param  list<int>  $keptReels
+     */
+    private function pairSymbol(array $reels, array $keptReels): ?int
+    {
+        $symbols = array_map(fn (int $reel): ?int => $reels[$reel - 1] ?? null, $keptReels);
+        $counts = array_count_values(array_filter($symbols, fn (?int $symbol): bool => $symbol !== null));
+
+        foreach ($counts as $symbol => $count) {
+            if ($count >= 2) {
+                return $symbol;
+            }
+        }
+
+        return null;
+    }
+
+    protected function assistHits(int $chance): bool
+    {
+        return $chance > 0 && random_int(1, 100) <= $chance;
     }
 
     /** @return list<int> One-based positions reserved for the next bonus spin. */
@@ -168,10 +234,12 @@ class ReelService
 
     public function pointsForMatch(int $matchCount, int $level): int
     {
+        $points = config('spin.question_points');
+
         return match (true) {
-            $matchCount >= 3 => 50,
-            $matchCount === 2 => 40,
-            default => $level * 10,
+            $matchCount >= 3 => $points['triple'],
+            $matchCount === 2 => $points['pair'],
+            default => $points['single_level_'.max(1, min(3, $level))],
         };
     }
 }

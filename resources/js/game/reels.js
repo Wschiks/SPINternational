@@ -105,7 +105,7 @@ export function reelsMixin() {
                 this.hasReelResult = true;
                 this.matchType = data.match_type;
                 this.lastPointsLabel = String(this.previewPoints(data.reels));
-                this.message = t('Kies HOLD onder een rol om een vraag te openen.');
+                this.message = this.roundMessage(data);
             }, Math.max(...durations) + 80);
         },
 
@@ -115,9 +115,24 @@ export function reelsMixin() {
             return `transform:translateY(calc(45.88cqw - ${reel.offset} * 76.47cqw));transition:${transition};`;
         },
 
+        // Points for a correct answer, from config/spin.php (sent with the game state).
         previewPoints(finalReels) {
+            const points = this.matchPoints ?? {};
             const unique = new Set(finalReels).size;
-            return unique === 1 ? 50 : unique === 2 ? 40 : this.level * 10;
+            return unique === 1 ? (points.triple ?? 50)
+                : unique === 2 ? (points.pair ?? 40)
+                : (points[`single_level_${this.level}`] ?? this.level * 10);
+        },
+
+        // Tells the player where they are in the round, so the reset never surprises them.
+        roundMessage(state) {
+            if (state.bonus_spins_remaining > 0) {
+                return t('Nog :count gratis spins! Kies HOLD voor een vraag.', { count: state.bonus_spins_remaining });
+            }
+            if (state.round_spins >= state.spins_per_round) {
+                return t('Laatste spin van de ronde! Kies HOLD voor een vraag.');
+            }
+            return t('Spin :spin van :total. Kies HOLD voor een vraag.', { spin: state.round_spins, total: state.spins_per_round });
         },
 
         async hold(i) {

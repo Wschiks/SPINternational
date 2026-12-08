@@ -91,9 +91,10 @@ class ThemeService
             $session->update([$checksCol => $newChecks, $session->themeActiveColumn($themeId) => true]);
 
             if ($newChecks >= 3) {
-                $this->score->award($session, 100, 'theme_completion_bonus', null);
+                $bonus = config('spin.theme_completion_bonus');
+                $this->score->award($session, $bonus, 'theme_completion_bonus', null);
                 $result['theme_complete'] = true;
-                $result['theme_completion_bonus'] = 100;
+                $result['theme_completion_bonus'] = $bonus;
             }
 
             $session->update(['led_krans_pending' => true]);
@@ -144,10 +145,6 @@ class ThemeService
 
     private function pointsForLevel(int $level): int
     {
-        return match ($level) {
-            3 => 100,
-            2 => 75,
-            default => 50,
-        };
+        return config('spin.theme_question_points.level_'.max(1, min(3, $level)));
     }
 }

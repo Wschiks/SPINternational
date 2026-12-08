@@ -150,7 +150,7 @@ test('skip sends one request and opens the replacement question', async () => {
 
     const firstSkip = game.skip();
     await game.skip();
-    finishSkip({ question: { id: 8, type: 'mc_1goed' }, points: 20, state: {} });
+    finishSkip({ question: { id: 8, type: 'mc_1goed' }, points: 20, penalty: -20, state: {} });
     await firstSkip;
 
     assert.equal(requests, 1);
@@ -164,7 +164,7 @@ test('reject closes the active question after the server accepts it', async () =
     const game = { ...playableReels(), ...questionMixin(), sessionId: 4, heldReelIndex: 1, lastPointsLabel: '0', message: '' };
     game.reels[1].held = true;
     game.openQuestion({ id: 7, type: 'mc_1goed' }, false, null, 10);
-    game.api = async () => ({ state: {} });
+    game.api = async () => ({ penalty: -10, state: {} });
     game.applyState = () => {};
 
     await game.reject();
@@ -307,4 +307,18 @@ test('restoring a bonus and theme question waits for STOP before opening the que
     assert.equal(typeof finishBonus, 'function');
     finishBonus();
     assert.equal(opened, question);
+});
+
+test('the message after a spin shows where the player is in the round', () => {
+    const game = playableReels();
+    assert.equal(game.roundMessage({ round_spins: 1, spins_per_round: 2, bonus_spins_remaining: 0 }), 'Spin 1 van 2. Kies HOLD voor een vraag.');
+    assert.equal(game.roundMessage({ round_spins: 2, spins_per_round: 2, bonus_spins_remaining: 0 }), 'Laatste spin van de ronde! Kies HOLD voor een vraag.');
+    assert.equal(game.roundMessage({ round_spins: 2, spins_per_round: 2, bonus_spins_remaining: 3 }), 'Nog 3 gratis spins! Kies HOLD voor een vraag.');
+});
+
+test('point previews follow the points from the settings file', () => {
+    const game = { ...playableReels(), level: 2, matchPoints: { single_level_2: 25, pair: 60, triple: 90 } };
+    assert.equal(game.previewPoints([1, 2, 3]), 25);
+    assert.equal(game.previewPoints([1, 1, 3]), 60);
+    assert.equal(game.previewPoints([1, 1, 1]), 90);
 });

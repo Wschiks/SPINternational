@@ -22,8 +22,8 @@ class GameController extends Controller
             'categories' => GameCatalog::CATEGORIES,
             'themes' => GameCatalog::THEMES,
             'ledKrans' => GameCatalog::LED_KRANS,
-            'startingPoints' => GameCatalog::STARTING_POINTS,
-            'spinCost' => GameCatalog::SPIN_COST,
+            'startingPoints' => config('spin.starting_points'),
+            'spinCost' => config('spin.spin_cost'),
         ]);
     }
 

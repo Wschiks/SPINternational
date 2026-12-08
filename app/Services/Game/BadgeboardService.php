@@ -56,9 +56,10 @@ class BadgeboardService
         }
 
         $board->update([$claimedField => true]);
-        $this->score->award($session, 100, 'vertical_bonus', null);
+        $bonus = config('spin.vertical_bonus');
+        $this->score->award($session, $bonus, 'vertical_bonus', null);
 
-        return ['column' => $col, 'points' => 100];
+        return ['column' => $col, 'points' => $bonus];
     }
 
     public function checkHorizontalBonus(GameSession $session, int $categoryId): ?array

@@ -49,7 +49,7 @@ class GameEngine
         ]);
 
         $this->badgeboard->createEmpty($session);
-        $this->score->award($session, GameCatalog::STARTING_POINTS, 'starting_points', null);
+        $this->score->award($session, config('spin.starting_points'), 'starting_points', null);
 
         $user->increment('games_played');
 
@@ -82,11 +82,12 @@ class GameEngine
         }
 
         if ($session->bonus_spins_remaining <= 0) {
-            if ($session->current_score < GameCatalog::SPIN_COST) {
-                throw new RuntimeException(__('Niet genoeg punten. Een spin kost :cost punten.', ['cost' => GameCatalog::SPIN_COST]));
+            $spinCost = config('spin.spin_cost');
+            if ($session->current_score < $spinCost) {
+                throw new RuntimeException(__('Niet genoeg punten. Een spin kost :cost punten.', ['cost' => $spinCost]));
             }
 
-            $this->score->award($session, -GameCatalog::SPIN_COST, 'spin_cost', null);
+            $this->score->award($session, -$spinCost, 'spin_cost', null);
         }
 
         return $this->reels->spin($session);
@@ -201,6 +202,7 @@ class GameEngine
             // Correctly answering a held reel locks it in place — it will
             // keep showing this symbol on future spins until unheld.
             $this->reels->lockCurrentReel($session);
+            $session->increment('round_correct_answers');
         } else {
             // A wrong answer releases the reel, so it spins again next time.
             $this->reels->unhold($session, $session->current_reel_index);
@@ -231,13 +233,14 @@ class GameEngine
         }
 
         $this->questions->markUsed($session, $session->current_question_id);
-        $this->score->award($session, -20, 'penalty_skip', $session->current_question_id);
+        $penalty = config('spin.skip_penalty');
+        $this->score->award($session, -$penalty, 'penalty_skip', $session->current_question_id);
 
         $question = $this->questions->pickQuestion($session->current_category_id, $session->level_selected, $session->used_question_ids ?? []);
         $session->update(['current_question_id' => $question->id, 'blitz_deadline_ms' => null]);
 
         return [
-            'penalty' => -20,
+            'penalty' => -$penalty,
             'new_score' => $session->refresh()->current_score,
             'question' => $question->toPublicArray(),
             'timer' => $question->question_type === 'blitz' ? $this->blitzTimer->state($session) : null,
@@ -253,7 +256,8 @@ class GameEngine
             throw new RuntimeException(__('No active question to reject.'));
         }
 
-        $this->score->award($session, -10, 'penalty_reject', $session->current_question_id);
+        $penalty = config('spin.reject_penalty');
+        $this->score->award($session, -$penalty, 'penalty_reject', $session->current_question_id);
 
         // Rejecting only cancels this attempt — the reel stays unheld and
         // available, along with the rest of this spin's other reels.
@@ -266,7 +270,7 @@ class GameEngine
             'blitz_deadline_ms' => null,
         ]);
 
-        return ['penalty' => -10, 'new_score' => $session->refresh()->current_score];
+        return ['penalty' => -$penalty, 'new_score' => $session->refresh()->current_score];
     }
 
     public function ledKransStop(GameSession $session, int $index): array
@@ -324,7 +328,9 @@ class GameEngine
             'session_id' => $session->id,
             'level_selected' => $session->level_selected,
             'current_score' => $session->current_score,
-            'spin_cost' => GameCatalog::SPIN_COST,
+            'spin_cost' => config('spin.spin_cost'),
+            'question_points' => config('spin.question_points'),
+            'spins_per_round' => config('spin.spins_per_round'),
             'score_history' => $scoreHistory,
             'is_won' => $session->is_won,
             'reels' => $session->current_reel_result,
