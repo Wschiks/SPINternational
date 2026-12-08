@@ -31,6 +31,7 @@ return [
     'Opgeslagen spel hervat' => 'Saved game resumed',
     'Score aangepast' => 'Score changed',
     'Spin: -:cost punten' => 'Spin: -:cost points',
+    'Tijd verstreken! Geen punten erbij.' => 'Time is up! No points this time.',
     'Gratis bonusspin!' => 'Free bonus spin!',
     'Twee gelijke! Nog :count gratis spins voor de derde.' => 'Two matching! :count free spins left for the third.',
     'Spinnen is niet gelukt. Probeer opnieuw.' => 'Spinning failed. Please try again.',

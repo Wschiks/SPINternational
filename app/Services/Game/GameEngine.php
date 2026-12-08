@@ -201,6 +201,9 @@ class GameEngine
             // Correctly answering a held reel locks it in place — it will
             // keep showing this symbol on future spins until unheld.
             $this->reels->lockCurrentReel($session);
+        } else {
+            // A wrong answer releases the reel, so it spins again next time.
+            $this->reels->unhold($session, $session->current_reel_index);
         }
 
         // Right or wrong, this reel can't be held again until the next spin.

@@ -50,8 +50,10 @@
     "Pak eerst je bonus met STOP.": "Grab your bonus with STOP first.",
     "Pas de spelweergave aan": "Adjust the game display",
     "Periode": "Period",
+    "REJECT: vraag weigeren, -10 punten": "REJECT: refuse the question, -10 points",
     "Rondleiding met tooltips": "Guided tour with tooltips",
     "Rondleiding sluiten": "Close tour",
+    "SKIP: andere vraag, -20 punten": "SKIP: another question, -20 points",
     "Scorehistorie": "Score history",
     "Sleep een antwoord van links naar de juiste optie rechts, of tik eerst links en dan rechts.": "Drag an answer from the left onto the matching option on the right, or tap left and then right.",
     "Speel het spel": "Play the game",
@@ -81,5 +83,9 @@
     "punten": "points",
     "punten verdiend!": "points earned!",
     "totaal": "total",
-    "van": "of"
+    "van": "of",
+    "Geluid": "Sound",
+    "Gokkastgeluiden, en een foutgeluid bij een fout antwoord": "Slot machine sounds, and an error sound for a wrong answer",
+    "Test goed antwoord": "Test correct answer",
+    "Test fout antwoord": "Test wrong answer"
 }

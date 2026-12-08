@@ -176,7 +176,7 @@ class GamePointsTest extends TestCase
         $this->assertSame(1, $session->scoreEvents()->where('event_type', 'question_correct')->count());
     }
 
-    public function test_wrong_answer_does_not_award_points(): void
+    public function test_wrong_answer_does_not_award_points_and_releases_the_reel(): void
     {
         $session = $this->startGameSession();
         $question = QuestionFactory::new()->create();
@@ -185,7 +185,8 @@ class GamePointsTest extends TestCase
 
         $this->postJson("/game/{$session->id}/answer", ['question_id' => $question->id, 'answer' => 'b'])
             ->assertOk()->assertJsonPath('correct', false)->assertJsonPath('points_awarded', 0)
-            ->assertJsonPath('state.current_score', 100);
+            ->assertJsonPath('state.current_score', 100)
+            ->assertJsonPath('state.held_reels', [1, 2]);
 
         $this->assertDatabaseHas('game_sessions', ['id' => $session->id, 'current_score' => 100]);
         $this->assertDatabaseMissing('score_events', ['event_type' => 'question_correct']);

@@ -188,7 +188,8 @@ export function questionMixin() {
             if (!this.isThemeQuestion && this.heldReelIndex !== null) {
                 // Right or wrong, this reel can't be held again until the next spin.
                 this.reels[this.heldReelIndex].used = true;
-                if (data.correct) this.reels[this.heldReelIndex].held = true;
+                // A correct answer keeps the reel held; a wrong one releases it.
+                this.reels[this.heldReelIndex].held = !!data.correct;
             }
             if (this.isThemeQuestion) this.endThemeRound();
             this.heldReelIndex = null;
