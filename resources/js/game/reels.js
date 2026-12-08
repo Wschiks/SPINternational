@@ -14,9 +14,16 @@ export function reelsMixin() {
         matchType: null,
         spinning: false,
         reelActionPending: false,
+        bonusSpinsRemaining: 0,
+        bonusHeldReels: [],
+
+        applyBonusSpinState(state) {
+            this.bonusSpinsRemaining = state.bonus_spins_remaining ?? 0;
+            this.bonusHeldReels = state.bonus_held_reels ?? [];
+        },
 
         canSpin() {
-            return this.started && !this.isWon && this.score >= this.spinCost
+            return this.started && !this.isWon && (this.bonusSpinsRemaining > 0 || this.score >= this.spinCost)
                 && !this.spinning && !this.reelActionPending && !this.hasQuestion && !this.ledActive && !this.themeSpinActive;
         },
         canHold(i) {
@@ -30,12 +37,15 @@ export function reelsMixin() {
         async spin() {
             if (!this.canSpin()) return;
             this.spinning = true;
+            const bonusHeldReels = new Set(this.bonusHeldReels);
+            const isBonusSpin = bonusHeldReels.size > 0;
 
             let data;
             try {
                 data = await this.api('POST', `/game/${this.sessionId}/spin`, {});
                 this.applyState(data);
-                this.message = t('Spin: -:cost punten', { cost: this.spinCost });
+                this.applyBonusSpinState(data);
+                this.message = isBonusSpin ? t('Gratis bonusspin!') : t('Spin: -:cost punten', { cost: this.spinCost });
                 this.playSound?.('spin');
             } catch (error) {
                 this.spinning = false;
@@ -46,6 +56,7 @@ export function reelsMixin() {
 
             // The server releases every reel when all 3 were held, so those spin too.
             const heldReels = new Set(data.held_reels ?? []);
+            const keptReels = isBonusSpin ? bonusHeldReels : heldReels;
             this.reels.forEach((reel, i) => {
                 reel.held = heldReels.has(i + 1);
                 reel.used = false;
@@ -57,7 +68,7 @@ export function reelsMixin() {
             // Held reels stay put — no strip animation for those. The strip starts
             // with what is on screen and ends with what lands.
             this.reels.forEach((reel, i) => {
-                if (reel.held) { reel.spinning = false; return; }
+                if (keptReels.has(i + 1)) { reel.spinning = false; return; }
                 const spinning = Array.from({ length: 12 }, randomIcon);
                 reel.items = [...reel.items, ...spinning, ...landed[i]];
                 reel.offset = 1;
@@ -69,7 +80,7 @@ export function reelsMixin() {
             await this.$nextTick();
 
             this.reels.forEach((reel, i) => {
-                if (reel.held) return;
+                if (keptReels.has(i + 1)) return;
                 requestAnimationFrame(() => {
                     reel.transitionMs = durations[i];
                     reel.offset = reel.items.length - 2;

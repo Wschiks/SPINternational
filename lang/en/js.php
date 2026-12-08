@@ -31,6 +31,8 @@ return [
     'Opgeslagen spel hervat' => 'Saved game resumed',
     'Score aangepast' => 'Score changed',
     'Spin: -:cost punten' => 'Spin: -:cost points',
+    'Gratis bonusspin!' => 'Free bonus spin!',
+    'Twee gelijke! Nog :count gratis spins voor de derde.' => 'Two matching! :count free spins left for the third.',
     'Spinnen is niet gelukt. Probeer opnieuw.' => 'Spinning failed. Please try again.',
     'Start eerst het spel; open daarna MENU om de rondleiding te beginnen.' => 'Start the game first, then open MENU to begin the tour.',
     'Startpunten' => 'Starting points',

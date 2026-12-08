@@ -114,15 +114,15 @@ class GamePointsTest extends TestCase
     public function test_a_held_reel_stays_held_on_every_next_spin(): void
     {
         $session = $this->startGameSession();
+        $session->update(['current_reel_result' => [1, 2, 3], 'held_reels' => [1]]);
+        $this->partialMock(ReelService::class)
+            ->shouldAllowMockingProtectedMethods()
+            ->shouldReceive('randomCategory')->times(6)->andReturn(4, 5, 6, 8, 9, 10);
 
-        $this->postJson("/game/{$session->id}/spin")->assertOk();
-        $session->update(['held_reels' => [1]]);
-        $symbol = $session->refresh()->current_reel_result[0];
-
-        foreach (range(1, 3) as $spin) {
+        foreach ([[1, 4, 5], [1, 6, 8], [1, 9, 10]] as $reels) {
             $this->postJson("/game/{$session->id}/spin")->assertOk()
                 ->assertJsonPath('held_reels', [1])
-                ->assertJsonPath('reels.0', $symbol);
+                ->assertJsonPath('reels', $reels);
         }
     }
 
